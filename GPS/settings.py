@@ -80,8 +80,27 @@ WSGI_APPLICATION = 'GPS.wsgi.application'
 
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': os.getenv('DB_NAME', 'postgres'),
+        'USER': os.getenv('DB_USER', 'postgres'),
+        'PASSWORD': os.getenv('DB_PASSWORD'),
+        'HOST': os.getenv('DB_HOST'),
+        'PORT': _DB_PORT,
+        # Reuse the PostgreSQL connection between requests instead of reconnecting
+        # for every dashboard and document request. Supports PgBouncer / Supavisor
+        # transaction pooling (port 6543) as well as persistent connection pooling.
+        'CONN_MAX_AGE': int(os.getenv('DB_CONN_MAX_AGE', '600')),
+        'CONN_HEALTH_CHECKS': True,
+        'DISABLE_SERVER_SIDE_CURSORS': _DISABLE_SERVER_SIDE_CURSORS,
+        'OPTIONS': {
+            'connect_timeout': int(os.getenv('DB_CONNECT_TIMEOUT', '10')),
+            'keepalives': 1,
+            'keepalives_idle': 30,
+            'keepalives_interval': 10,
+            'keepalives_count': 5,
+        },
+        "CONN_MAX_AGE": 60, 
+        "CONN_HEALTH_CHECKS": True,
     }
 }
 
