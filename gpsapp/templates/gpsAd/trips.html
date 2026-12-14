@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>T25 Tracker - Trips Analytics</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<style>
+    /* --- CSS Resets & Style Token Palette --- */
+:root {
+    --bg-main: #0B0E14;
+    --bg-card: #121824;
+    --bg-sidebar: #0F131C;
+    --text-primary: #FFFFFF;
+    --text-secondary: #8A94A6;
+    --accent-blue: #2F6BF2;
+    --accent-green: #20C997;
+    --accent-orange: #FD7E14;
+    --accent-red: #DC3545;
+    --accent-purple: #6F42C1;
+    --border-color: #1F2839;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+body {
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    overflow-x: hidden;
+}
+
+.dashboard-container {
+    display: flex;
+    min-height: 100vh;
+}
+
+/* --- Left Application Sidebar Pane --- */
+.sidebar {
+    width: 260px;
+    background-color: var(--bg-sidebar);
+    border-right: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    padding: 20px 0;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 25px 25px 25px;
+    border-bottom: 1px solid var(--border-color);
+    color: var(--accent-green);
+}
+
+.brand h2 { font-size: 1.2rem; color: var(--text-primary); }
+
+.nav-links {
+    margin-top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex-grow: 1;
+}
+
+.nav-links a, .logout a {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding: 12px 25px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.95rem;
+}
+
+.nav-links a:hover, .nav-links a.active {
+    color: var(--text-primary);
+    background-color: #192231;
+}
+
+.nav-links a.active {
+    border-left: 4px solid var(--accent-blue);
+    background-color: #1e293b;
+}
+
+.logout { border-top: 1px solid var(--border-color); padding-top: 15px; }
+
+/* --- Content Frame Area Structure --- */
+.main-content {
+    flex-grow: 1;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    max-width: calc(100vw - 260px);
+}
+
+.card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 18px;
+}
+
+.card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+}
+
+.view-all { font-size: 0.8rem; color: var(--accent-blue); text-decoration: none; }
+.sub-txt { color: var(--text-secondary); font-size: 0.75rem; }
+
+.green-txt { color: var(--accent-green) !important; }
+.blue-txt { color: var(--accent-blue) !important; }
+.red-txt { color: var(--accent-red) !important; }
+
+/* --- Header Controls --- */
+.header { display: flex; justify-content: space-between; align-items: center; }
+.header-title h1 { font-size: 1.5rem; font-weight: 600; }
+.header-title p { color: var(--text-secondary); font-size: 0.85rem; }
+.header-controls { display: flex; align-items: center; gap: 15px; }
+
+.date-picker {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.search-bar {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.search-bar input { background: transparent; border: none; color: white; outline: none; font-size: 0.85rem; }
+
+.icon-btn { background: transparent; border: 1px solid var(--border-color); width: 35px; height: 35px; border-radius: 6px; color: var(--text-secondary); display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative; }
+.notification-badge .badge { position: absolute; top: -4px; right: -4px; background-color: var(--accent-red); color: white; font-size: 0.65rem; padding: 2px 5px; border-radius: 50%; }
+
+.profile { display: flex; align-items: center; gap: 10px; border-left: 1px solid var(--border-color); padding-left: 15px; }
+.profile img { border-radius: 50%; }
+.profile-info { display: flex; flex-direction: column; }
+.profile-info .name { font-weight: 600; font-size: 0.85rem; }
+.profile-info .role { font-size: 0.75rem; color: var(--text-secondary); }
+
+/* --- Metrics Grid Rows (6 Columns Setup) --- */
+.metrics-six-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 15px;
+}
+.metrics-six-grid .metric-card { display: flex; justify-content: space-between; align-items: center; padding: 15px; }
+.metrics-six-grid p { color: var(--text-secondary); font-size: 0.8rem; margin-bottom: 2px; }
+.metrics-six-grid h3 { font-size: 1.45rem; font-weight: 700; display: flex; align-items: baseline; gap: 5px; }
+.metrics-six-grid span { font-size: 0.7rem; color: var(--text-secondary); }
+.metrics-six-grid .pct { font-size: 0.75rem; font-weight: normal; }
+.metrics-six-grid .unit { font-size: 0.8rem; color: var(--text-secondary); font-weight: normal; }
+
+.metric-icon { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.95rem; }
+.metric-icon.purple { background: rgba(111, 66, 193, 0.15); color: var(--accent-purple); }
+.metric-icon.green { background: rgba(32, 201, 151, 0.15); color: var(--accent-green); }
+.metric-icon.blue { background: rgba(47, 107, 242, 0.15); color: var(--accent-blue); }
+.metric-icon.red { background: rgba(220, 53, 69, 0.15); color: var(--accent-red); }
+.metric-icon.orange { background: rgba(253, 126, 20, 0.15); color: var(--accent-orange); }
+.metric-icon.dark-blue { background: rgba(23, 162, 184, 0.15); color: #17A2B8; }
+
+/* --- Middle Grid Partitioning: Map + Filters Directory --- */
+.middle-split-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    gap: 20px;
+    height: 440px;
+}
+
+.map-panel, .directory-panel { display: flex; flex-direction: column; }
+
+.live-dot { width: 6px; height: 6px; background: var(--accent-green); border-radius: 50%; margin-left: 8px; display: inline-block; }
+.live-txt { font-size: 0.75rem; color: var(--accent-green); margin-left: 4px; font-weight: normal; flex-grow: 1; }
+.layer-btn { background: #171E2E; border: 1px solid var(--border-color); color: white; padding: 4px 10px; border-radius: 4px; font-size: 0.75rem; cursor: pointer; }
+
+.map-container { background-color: #141A26; flex-grow: 1; border-radius: 6px; position: relative; border: 1px solid var(--border-color); overflow: hidden; }
+.map-zoom-controls { position: absolute; top: 15px; left: 15px; display: flex; flex-direction: column; gap: 4px; z-index: 5; }
+.map-zoom-controls button { width: 26px; height: 26px; background-color: var(--bg-card); border: 1px solid var(--border-color); color: white; border-radius: 4px; cursor: pointer; font-size: 0.75rem; }
+
+/* Mock Transit Route Vector Line representation */
+.mock-route-path { position: absolute; width: 65%; height: 4px; background: var(--accent-blue); top: 45%; left: 18%; transform: rotate(-15deg); box-shadow: 0 0 8px var(--accent-blue); }
+.route-pin { position: absolute; width: 22px; height: 22px; border-radius: 50%; color: white; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: bold; }
+.start-pin { background-color: var(--accent-green); }
+.end-pin { background-color: var(--accent-red); }
+.map-region-label { position: absolute; bottom: 12px; left: 12px; color: #2C3A54; font-size: 0.8rem; font-weight: 500; }
+
+.map-selected-trip-footer { display: flex; background: #161D2B; border-top: 1px solid var(--border-color); padding: 10px 15px; gap: 15px; justify-content: space-between; }
+.meta-item strong { font-size: 0.8rem; display: block; }
+.meta-item p { font-size: 0.7rem; color: var(--text-secondary); margin-top: 2px; }
+
+/* --- Advanced Filterable Directory Headers --- */
+.directory-filter-header { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; }
+.search-box-mini { background: #171E2E; border: 1px solid var(--border-color); padding: 6px 12px; border-radius: 4px; display: flex; align-items: center; gap: 8px; flex-grow: 1; }
+.search-box-mini input { background: transparent; border: none; outline: none; color: white; font-size: 0.75rem; width: 100%; }
+.search-box-mini i { color: var(--text-secondary); font-size: 0.75rem; }
+
+.select-filter { background: #171E2E; border: 1px solid var(--border-color); padding: 6px 10px; border-radius: 4px; color: white; font-size: 0.75rem; outline: none; }
+.list-layout-btn { background: #171E2E; border: 1px solid var(--border-color); color: var(--text-secondary); padding: 6px 10px; border-radius: 4px; cursor: pointer; }
+
+.table-scroll-container { flex-grow: 1; overflow-y: auto; }
+.trips-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.8rem; }
+.trips-table th { color: var(--text-secondary); font-weight: 500; padding: 10px; border-bottom: 1px solid var(--border-color); background-color: #161D2B; }
+.trips-table td { padding: 10px; border-bottom: 1px solid var(--border-color); }
+.trips-table tr.selected-row { background-color: #1C2638; border-left: 3px solid var(--accent-blue); }
+
+.trips-table .badge { font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; font-weight: 500; }
+.label-green { background: rgba(32, 201, 151, 0.15); color: var(--accent-green); }
+.label-blue { background: rgba(47, 107, 242, 0.15); color: var(--accent-blue); }
+.label-red { background: rgba(220, 53, 69, 0.15); color: var(--accent-red); }
+.action-dots { color: var(--text-secondary); cursor: pointer; }
+
+.table-pagination-footer { display: flex; justify-content: space-between; align-items: center; padding-top: 12px; font-size: 0.75rem; color: var(--text-secondary); }
+.page-controls-wrapper { display: flex; gap: 4px; }
+.page-controls-wrapper button { background: #171E2E; border: 1px solid var(--border-color); color: white; width: 24px; height: 24px; border-radius: 4px; cursor: pointer; }
+.page-controls-wrapper button.active { background: var(--accent-blue); border-color: var(--accent-blue); }
+
+/* --- Bottom Partition: Analytical Triple Columns Block --- */
+.bottom-analytics-three {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr 1fr;
+    gap: 15px;
+}
+.bottom-analytics-three h4 { font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 12px; }
+
+/* --- Column 1: Inspector + Timeline Node Rows --- */
+.trip-details-inspector { display: flex; flex-direction: column; gap: 12px; }
+.inspector-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; }
+.id-banner strong { display: block; font-size: 0.8rem; margin-bottom: 4px; }
+.profile-block { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; }
+.vehicle-avatar { font-size: 1.1rem; color: var(--text-secondary); }
+.driver-img { border-radius: 50%; }
+
+.route-timeline-nodes { display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; }
+.node-item { display: flex; gap: 10px; font-size: 0.8rem; }
+.node-icon { width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.65rem; margin-top: 2px; }
+.node-item small { color: var(--text-secondary); display: block; font-size: 0.7rem; }
+
+.stats-compact-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; }
+.stat-box small { color: var(--text-secondary); font-size: 0.7rem; display: block; margin-bottom: 2px; }
+.stat-box strong { font-size: 0.85rem; }
+
+/* Route playback timeline track bar styling */
+.route-playback-bar { display: flex; align-items: center; gap: 10px; background-color: #161D2B; padding: 6px 12px; border-radius: 6px; }
+.play-btn { background: transparent; border: none; color: white; font-size: 0.85rem; cursor: pointer; }
+.slider-track-container { flex-grow: 1; display: flex; align-items: center; gap: 6px; }
+.time-lbl { font-size: 0.65rem; color: var(--text-secondary); }
+.progress-slider { flex-grow: 1; height: 4px; background: #222D3E; position: relative; border-radius: 2px; }
+.progress-slider .fill-bar { height: 100%; background: var(--accent-green); width: 85%; }
+.progress-slider .handle { position: absolute; width: 10px; height: 10px; background: white; border-radius: 50%; top: -3px; transform: translateX(-50%); }
+.speed-select { background: transparent; border: none; color: white; font-size: 0.7rem; outline: none; }
+.expand-control-btn { background: transparent; border: none; color: var(--text-secondary); font-size: 0.75rem; cursor: pointer; }
+
+/* --- Column 2: Sparkline Trend System Layout --- */
+.chart-canvas-area { height: 130px; background-color: #151B26; border-radius: 6px; border: 1px solid var(--border-color); position: relative; margin-bottom: 12px; }
+.speed-sparkline-svg { width: 100%; height: 100%; padding: 10px 20px; }
+.chart-tooltip-bubble { position: absolute; background: rgba(32, 201, 151, 0.95); color: black; font-weight: bold; font-size: 0.65rem; padding: 4px 8px; border-radius: 4px; }
+.chart-y-axis { position: absolute; left: 5px; top: 8px; bottom: 8px; display: flex; flex-direction: column; justify-content: space-between; font-size: 0.6rem; color: #2C3A54; }
+.chart-x-axis { position: absolute; bottom: -18px; left: 20px; right: 20px; display: flex; justify-content: space-between; font-size: 0.6rem; color: #2C3A54; }
+
+.speed-metric-footer { display: flex; justify-content: space-between; border-top: 1px solid var(--border-color); padding-top: 10px; font-size: 0.8rem; text-align: center; margin-top: 18px;}
+.speed-metric-footer small { color: var(--text-secondary); font-size: 0.7rem; display: block; margin-bottom: 2px; }
+
+/* --- Column 3: Trip Driving State Multi-Color Pie --- */
+.pie-layout-wrapper { display: flex; align-items: center; gap: 15px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; }
+.donut-chart-container { position: relative; width: 80px; height: 80px; }
+.trips-donut-multi-color { width: 100%; height: 100%; border-radius: 50%; border: 8px solid var(--accent-green); border-top-color: var(--accent-orange); border-right-color: var(--accent-red); }
+.donut-inner-metrics { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; }
+.donut-inner-metrics strong { font-size: 1.1rem; display: block; }
+.donut-inner-metrics small { font-size: 0.55rem; color: var(--text-secondary); }
+
+.states-legend-list { list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; }
+.states-legend-list li { display: flex; align-items: center; gap: 6px; }
+.color-indicator { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+.green-bg { background-color: var(--accent-green); }
+.yellow-bg { background-color: var(--accent-orange); }
+.red-bg { background-color: var(--accent-red); }
+.states-legend-list p { color: var(--text-secondary); display: inline-block; margin-left: 4px; }
+
+.summary-footer-counters { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; padding-top: 10px; font-size: 0.8rem; }
+.summary-footer-counters div { display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-color); padding-bottom: 4px; }
+.summary-footer-counters small { color: var(--text-secondary); }
+
+/* --- Universal App Footer Layout --- */
+.footer { margin-top: auto; display: flex; justify-content: space-between; padding-top: 20px; border-top: 1px solid var(--border-color); color: var(--text-secondary); font-size: 0.8rem; }
+</style>
+
+<body>
+    <div class="dashboard-container">
+        
+        {% include 'gpsAd/_sidebar.html' %}
+
+        <main class="main-content">
+    <div class="header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+        <div><h2>Trips &amp; Route History</h2><p style="color:#8a99ad; font-size:13px;">Live trips computed from real GPS telemetry records</p></div>
+    </div>
+    <section class="metrics-six-grid" style="grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:20px;">
+        <div class="card" style="padding:16px;"><small style="color:#8a99ad;">Tracked Trips</small><h3 id="tripTotal" style="font-size:24px; margin-top:6px;">0</h3></div>
+        <div class="card" style="padding:16px;"><small style="color:#8a99ad;">Active Trips</small><h3 id="tripActive" style="font-size:24px; margin-top:6px; color:#20c997;">0</h3></div>
+        <div class="card" style="padding:16px;"><small style="color:#8a99ad;">Total Distance</small><h3 id="tripDist" style="font-size:24px; margin-top:6px; color:#3b82f6;">0 km</h3></div>
+    </section>
+    <div class="card" style="padding:20px; margin-bottom:20px;">
+        <h4 style="margin-bottom:10px;">Route Map</h4>
+        <div id="tripsMap" style="width:100%; height:300px; border-radius:10px;"></div>
+    </div>
+    <div class="card" style="padding:20px;">
+        <h4 style="margin-bottom:12px;">Vehicle Trips</h4>
+        <div class="responsive-table">
+            <table style="width:100%; border-collapse:collapse;">
+                <thead><tr><th>Vehicle</th><th>IMEI</th><th>Status</th><th>Points</th><th>Distance</th><th>Avg / Max Speed</th><th>Duration</th></tr></thead>
+                <tbody id="tripsTableBody"><tr><td colspan="7" style="color:#8a99ad;">Loading trips...</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+    const tripsMap = L.map('tripsMap').setView([5.7414, 0.0382], 12);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri', maxZoom: 19 }).addTo(tripsMap);
+    let routeLayer = L.polyline([], { color: '#2F6BF2', weight: 3 }).addTo(tripsMap);
+    async function loadTrips() {
+        const res = await fetch('/api/trips/');
+        if (!res.ok) return;
+        const data = await res.json();
+        const s = data.summary || {};
+        document.getElementById('tripTotal').textContent = s.total_trips || 0;
+        document.getElementById('tripActive').textContent = s.active_trips || 0;
+        document.getElementById('tripDist').textContent = `${(s.total_distance_km || 0).toFixed(2)} km`;
+        const tbody = document.getElementById('tripsTableBody');
+        const trips = data.trips || [];
+        if (!trips.length) {
+            tbody.innerHTML = '<tr><td colspan="7" style="color:#8a99ad;">No telemetry trips recorded yet.</td></tr>';
+            return;
+        }
+        if (trips[0].route && trips[0].route.length) {
+            routeLayer.setLatLngs(trips[0].route);
+            tripsMap.fitBounds(routeLayer.getBounds(), { padding: [30, 30], maxZoom: 15 });
+        }
+        tbody.innerHTML = trips.map(t => `<tr>
+            <td><strong>${t.plate_number}</strong></td>
+            <td><code>${t.imei}</code></td>
+            <td style="color:${t.status === 'Active' ? '#20c997' : '#8a99ad'};">${t.status}</td>
+            <td>${t.points_count}</td>
+            <td>${t.distance_km.toFixed(2)} km</td>
+            <td>${t.avg_speed} / ${t.max_speed} km/h</td>
+            <td>${t.duration_mins} min</td>
+        </tr>`).join('');
+    }
+    loadTrips();
+    setInterval(loadTrips, 15000);
+    </script>
+</main>
+    </div>
+    {% include 'gpsAd/_mobile_nav.html' %}
+</body>
+</html>

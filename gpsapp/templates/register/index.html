@@ -1,0 +1,418 @@
+ {% load static %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Basilissa Tracker - Sign In</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: radial-gradient(circle at top, #0f2447 0%, #070b12 60%, #04060a 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #fdfaf2;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* Subtle yellow/blue dot texture */
+        body::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: radial-gradient(rgba(250, 204, 21, 0.08) 1px, transparent 0);
+            background-size: 26px 26px;
+            pointer-events: none;
+        }
+
+        .login-container {
+            width: 100%;
+            max-width: 520px;
+            padding: 40px 35px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Logo Area */
+        .logo-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 22px;
+        }
+
+        .brand-logo-img {
+            max-height: 84px;
+            max-width: 240px;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            border-radius: 12px;
+            filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.45));
+        }
+
+        .login-error {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            color: #fca5a5;
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            margin-bottom: 16px;
+            text-align: center;
+        }
+
+        @media (max-width: 560px) {
+            .login-container { padding: 24px 16px 64px; }
+            .login-card { padding: 22px; }
+            .social-signin { grid-template-columns: 1fr; }
+            .footer-text { flex-direction: column; align-items: center; gap: 4px; position: static; margin-top: 16px; }
+        }
+
+        .title-section {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .title-section h2 {
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            margin-bottom: 6px;
+            color: #facc15;
+        }
+
+        .title-section p {
+            color: #e7e1d3;
+            font-size: 14px;
+        }
+
+        /* Creamy White Card with Yellow & Blue accents and Black text */
+        .login-card {
+            background: #fdfaf2;
+            border: 2px solid #facc15;
+            border-radius: 14px;
+            width: 100%;
+            padding: 32px;
+            box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65), 0 0 0 4px rgba(29, 78, 216, 0.18);
+            color: #0b0f17;
+        }
+
+        /* Form Controls */
+        .form-group {
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .form-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            font-weight: 600;
+            color: #0b0f17;
+            margin-bottom: 8px;
+        }
+
+        .form-label .optional {
+            color: #4b5563;
+            font-size: 12px;
+        }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-wrapper i.input-icon {
+            position: absolute;
+            left: 14px;
+            color: #1d4ed8;
+            font-size: 16px;
+        }
+
+        .input-wrapper i.toggle-password {
+            position: absolute;
+            right: 14px;
+            color: #4b5563;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        .form-input {
+            width: 100%;
+            background: #ffffff;
+            border: 1.5px solid #d6cfc2;
+            border-radius: 8px;
+            padding: 12px 14px 12px 42px;
+            color: #0b0f17;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .form-input:focus {
+            border-color: #1d4ed8;
+            box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15);
+        }
+
+        /* Utilities row (Remember me & Forgot password) */
+        .form-utils {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            margin-bottom: 24px;
+        }
+
+        .remember-me {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #1f2937;
+            cursor: pointer;
+        }
+
+        .remember-me input {
+            accent-color: #1d4ed8;
+            cursor: pointer;
+        }
+
+        .forgot-password {
+            color: #1d4ed8;
+            font-weight: 600;
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+
+        .forgot-password:hover {
+            color: #1e40af;
+        }
+
+        /* Sign In Button */
+        .btn-sign-in {
+            width: 100%;
+            background: linear-gradient(135deg, #facc15 0%, #eab308 100%);
+            color: #0b0f17;
+            border: 1px solid #ca8a04;
+            border-radius: 8px;
+            padding: 14px;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            cursor: pointer;
+            transition: transform 0.18s, box-shadow 0.2s;
+            box-shadow: 0 6px 18px rgba(234, 179, 8, 0.35);
+            margin-bottom: 24px;
+        }
+
+        .btn-sign-in:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 22px rgba(29, 78, 216, 0.28);
+        }
+
+        /* Divider */
+        .divider {
+            display: flex;
+            align-items: center;
+            text-align: center;
+            color: #4b5563;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            margin-bottom: 18px;
+        }
+
+        .divider::before, .divider::after {
+            content: '';
+            flex: 1;
+            border-bottom: 1px dashed #d6cfc2;
+        }
+
+        .divider:not(:empty)::before {
+            margin-right: .5em;
+        }
+
+        .divider:not(:empty)::after {
+            margin-left: .5em;
+        }
+
+        /* Social buttons row */
+        .social-signin {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .btn-social {
+            background: #0b0f17;
+            border: 1px solid #1d4ed8;
+            border-radius: 8px;
+            color: #fdfaf2;
+            padding: 12px;
+            font-size: 13px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            cursor: pointer;
+            transition: background 0.2s, border-color 0.2s;
+        }
+
+        .btn-social:hover {
+            background: #1d4ed8;
+            border-color: #facc15;
+        }
+
+        .btn-social img {
+            width: 16px;
+            height: 16px;
+        }
+
+        /* Footer Copyright styles */
+        .footer-text {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 30px;
+            font-size: 11px;
+            color: #4a5d73;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="login-container">
+        <div class="logo-section">
+            <img src="{% static 'logos/tracker logo.png' %}" alt="Basilissa Tracker Logo" class="brand-logo-img">
+        </div>
+
+        <div class="title-section">
+            <h2>SIGN IN TO YOUR ACCOUNT</h2>
+            <p>Access the Fleet Management Portal</p>
+        </div>
+
+        <div class="login-card">
+            {% if error %}
+            <div class="login-error">{{ error }}</div>
+            {% endif %}
+
+            <form method="POST" action="{% url 'login' %}">
+                {% csrf_token %}
+
+                <div class="form-group">
+                    <div class="form-label">
+                        <span>Username or Email</span>
+                    </div>
+                    <div class="input-wrapper">
+                        <i class="fa-solid fa-user input-icon"></i>
+                        <input
+                            type="text"
+                            class="form-input"
+                            name="username"
+                            placeholder="Username or Email"
+                            required
+                        >
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <div class="form-label">
+                        <span>Password</span>
+                    </div>
+                    <div class="input-wrapper">
+                        <i class="fa-solid fa-lock input-icon"></i>
+                        <input
+                            type="password"
+                            class="form-input"
+                            name="password"
+                            placeholder="Password"
+                            required
+                        >
+                        <i class="fa-solid fa-eye-slash toggle-password"></i>
+                    </div>
+                </div>
+
+                <div class="form-utils">
+                    <label class="remember-me">
+                        <input type="checkbox" name="remember_me">
+                        Remember me on this device
+                    </label>
+
+                    <a href="" class="forgot-password">
+                        Forgot Password?
+                    </a>
+                </div>
+
+                <button type="submit" class="btn-sign-in">
+                    SIGN IN
+                </button>
+            </form>
+
+            <div class="divider">OR SIGN IN WITH</div>
+
+            <div class="social-signin">
+                <button class="btn-social">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_\"G\"_Logo.svg" alt="Google">
+                    Google
+                </button>
+                <button class="btn-social">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/4/44/Microsoft_logo_%282012%29.svg" alt="Microsoft">
+                    Microsoft Azure
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <div class="footer-text">
+        <span>© 2026 Basilissa Tracker System. All rights reserved.</span>
+        <span>Version 1.0.0</span>
+    </div>
+
+    <script>
+        document.querySelectorAll('.toggle-password').forEach(icon => {
+            icon.style.cursor = 'pointer';
+            icon.addEventListener('click', () => {
+                const input = icon.parentElement.querySelector('input');
+                if (!input) return;
+                const isPw = input.type === 'password';
+                input.type = isPw ? 'text' : 'password';
+                icon.classList.toggle('fa-eye', isPw);
+                icon.classList.toggle('fa-eye-slash', !isPw);
+            });
+        });
+    </script>
+</body>
+</html>
+
+
+
+
+
+
+
+

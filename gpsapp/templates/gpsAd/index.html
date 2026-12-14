@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>T25 Tracker - Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0b0e14;
+            --bg-sidebar: #111622;
+            --bg-card: #151c2c;
+            --bg-active: #2b3595;
+            --text-main: #ffffff;
+            --text-muted: #8a99ad;
+            --border-color: #1f2a40;
+            --green: #10b981;
+            --red: #ef4444;
+            --orange: #f97316;
+            --blue: #3b82f6;
+            --purple: #8b5cf6;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* --- SIDEBAR --- */
+        .sidebar {
+            width: 260px;
+            background-color: var(--bg-sidebar);
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--border-color);
+        }
+
+        .sidebar-brand {
+            padding: 24px;
+            font-size: 20px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: var(--green);
+        }
+
+        .sidebar-menu {
+            list-style: none;
+            padding: 0 12px;
+            flex-grow: 1;
+            overflow-y: auto;
+        }
+
+        .sidebar-menu li a {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 12px 16px;
+            color: var(--text-muted);
+            text-decoration: none;
+            border-radius: 8px;
+            margin-bottom: 4px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .sidebar-menu li.active a, 
+        .sidebar-menu li a:hover {
+            background-color: var(--bg-active);
+            color: var(--text-main);
+        }
+
+        .sidebar-footer {
+            padding: 20px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .logout-btn {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 14px;
+        }
+
+        /* --- MAIN CONTENT CONTAINER --- */
+        .main-content {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            padding: 24px;
+        }
+
+        /* --- HEADER --- */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .header-title h1 {
+            font-size: 24px;
+            margin-bottom: 4px;
+        }
+
+        .header-title p {
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .date-picker {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            color: var(--text-muted);
+            font-size: 18px;
+        }
+
+        .profile-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-left: 1px solid var(--border-color);
+            padding-left: 16px;
+        }
+
+        .profile-img {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background-color: #555;
+        }
+
+        .profile-info {
+            font-size: 12px;
+        }
+
+        .profile-info span {
+            display: block;
+            font-weight: bold;
+            color: var(--text-main);
+        }
+
+        /* --- DASHBOARD GRID LAYOUT --- */
+        .dashboard-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        /* Stats Row */
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+        }
+
+        .stat-card {
+            background-color: var(--bg-card);
+            padding: 20px;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid var(--border-color);
+        }
+
+        .stat-info p {
+            color: var(--text-muted);
+            font-size: 12px;
+            margin-bottom: 6px;
+        }
+
+        .stat-info h2 {
+            font-size: 28px;
+            margin-bottom: 4px;
+        }
+
+        .stat-info span {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .stat-icon {
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 18px;
+        }
+
+        .icon-blue { background-color: rgba(59, 130, 246, 0.2); color: var(--blue); }
+        .icon-green { background-color: rgba(16, 185, 129, 0.2); color: var(--green); }
+        .icon-red { background-color: rgba(239, 68, 68, 0.2); color: var(--red); }
+        .icon-orange { background-color: rgba(249, 115, 22, 0.2); color: var(--orange); }
+        .icon-purple { background-color: rgba(139, 92, 246, 0.2); color: var(--purple); }
+
+        /* Middle Row (Map & Alerts) */
+        .middle-row {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 24px;
+        }
+
+        .card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .card-header h3 {
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-header .view-all {
+            color: var(--blue);
+            font-size: 12px;
+            text-decoration: none;
+        }
+
+        /* Mock Map Element */
+        .mock-map {
+            background: linear-gradient(135deg, #16222f 25%, #111a24 100%);
+            height: 350px;
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: var(--text-muted);
+            border: 1px solid var(--border-color);
+        }
+
+        .map-dot {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background-color: var(--green);
+            border-radius: 50%;
+            box-shadow: 0 0 10px var(--green);
+        }
+
+        /* Alert List */
+        .alert-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .alert-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .alert-item:last-child { border-bottom: none; }
+
+        .alert-details {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .alert-text h4 {
+            font-size: 13px;
+            margin-bottom: 2px;
+        }
+
+        .alert-text p {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .alert-time {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        /* Bottom Grid Section */
+        .bottom-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 24px;
+        }
+
+        /* Vehicle Status Progress Circle simulation */
+        .status-container {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            align-items: center;
+            padding: 20px 0;
+        }
+
+        .progress-sim {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: conic-gradient(var(--green) 0% 69%, var(--red) 69% 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .progress-sim-inner {
+            width: 80px;
+            height: 80px;
+            background-color: var(--bg-card);
+            border-radius: 50%;
+        }
+
+        /* General List Styling for tables inside cards */
+        .data-list {
+            list-style: none;
+            width: 100%;
+        }
+
+        .data-list-item {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            padding: 8px 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        /* Quick Action Buttons */
+        .btn-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .action-btn {
+            background-color: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 12px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            cursor: pointer;
+            text-align: left;
+            font-size: 13px;
+            transition: background 0.2s;
+        }
+
+        .action-btn:hover {
+            background-color: rgba(255, 255, 255, 0.08);
+        }
+
+        .footer-text {
+            margin-top: 30px;
+            font-size: 11px;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+        }
+    </style>
+</head>
+<body>
+
+    {% include 'gpsAd/_sidebar.html' %}
+
+    <div class="main-content">
+        <div class="header">
+            <div class="header-title">
+                <h1>Dashboard</h1>
+                <p>Overview of your fleet</p>
+            </div>
+            <div class="header-controls">
+                <select class="date-picker" id="dashRangePicker" onchange="if (window.refreshDashboardNow) window.refreshDashboardNow();">
+                    <option value="live">Live (Real-time 15s)</option>
+                    <option value="24h">Last 24 Hours</option>
+                    <option value="7d">Last 7 Days</option>
+                </select>
+                <div class="header-actions">
+                    <i class="fa-solid fa-magnifying-glass" title="Live Tracking & Search" style="cursor:pointer;" onclick="window.location.href='{% url 'liverack' %}'"></i>
+                    <i class="fa-solid fa-expand" id="dashFullscreenBtn" title="Toggle Fullscreen" style="cursor:pointer;"></i>
+                    <i class="fa-solid fa-bell" title="View Alerts" style="cursor:pointer;" onclick="window.location.href='{% url 'alerts' %}'"></i>
+                    <div class="profile-box" style="cursor:pointer;" onclick="window.location.href='{% url 'settings' %}'" title="Account & Settings">
+                        <div class="profile-img"></div>
+                        <div class="profile-info">
+                            <span>{% if request.user.is_authenticated %}{{ request.user.username }}{% else %}Admin{% endif %}</span>
+                            Super Admin
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="dashboard-grid">
+            
+            <div class="stats-row">
+                <div class="stat-card">
+                    <div class="stat-info">
+                        <p>Total Vehicles</p>
+                        <h2 id="dashTotalVehicles">0</h2>
+                        <span>All vehicles in fleet</span>
+                    </div>
+                    <div class="stat-icon icon-blue"><i class="fa-solid fa-car"></i></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-info">
+                        <p>Online Vehicles</p>
+                        <h2 id="dashOnlineVehicles">0</h2>
+                        <span>Currently online</span>
+                    </div>
+                    <div class="stat-icon icon-green"><i class="fa-solid fa-wifi"></i></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-info">
+                        <p>Offline Vehicles</p>
+                        <h2 id="dashOfflineVehicles">0</h2>
+                        <span>Currently offline</span>
+                    </div>
+                    <div class="stat-icon icon-red"><i class="fa-solid fa-wifi-slash"></i></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-info">
+                        <p>Total Drivers</p>
+                        <h2 id="dashTotalDrivers">0</h2>
+                        <span>Active drivers</span>
+                    </div>
+                    <div class="stat-icon icon-orange"><i class="fa-solid fa-user"></i></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-info">
+                        <p>Active Trips</p>
+                        <h2 id="dashActiveTrips">0</h2>
+                        <span>Ongoing trips</span>
+                    </div>
+                    <div class="stat-icon icon-purple"><i class="fa-solid fa-route"></i></div>
+                </div>
+            </div>
+
+            <div class="middle-row">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Live Tracking <span style="color: var(--green); font-size:12px; margin-left:8px;">● Live</span></h3>
+                    </div>
+                    <div id="dashMap" style="width: 100%; height: 280px; border-radius: 10px;"></div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Recent Alerts</h3>
+                        <a href="{% url 'alerts' %}" class="view-all">View All</a>
+                    </div>
+                    <div class="alert-list" id="dashAlertsList">
+                        <div class="alert-item">
+                            <div class="alert-details">
+                                <div class="stat-icon icon-green" style="width:32px; height:32px;"><i class="fa-solid fa-circle-check"></i></div>
+                                <div class="alert-text">
+                                    <h4>All Clear</h4>
+                                    <p>No active alerts</p>
+                                </div>
+                            </div>
+                            <div class="alert-time">--</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bottom-row">
+                <div class="card">
+                    <div class="card-header"><h3>Vehicle Status</h3></div>
+                    <div class="status-container">
+                        <div class="progress-sim" id="dashStatusRing"><div class="progress-sim-inner"></div></div>
+                        <ul class="data-list">
+                            <li class="data-list-item"><span>Online</span><strong id="dashOnlinePct">0 (0%)</strong></li>
+                            <li class="data-list-item"><span>Offline</span><strong id="dashOfflinePct">0 (0%)</strong></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header"><h3>Fuel Status</h3></div>
+                    <div class="status-container" style="padding-top:40px;">
+                        <h2 style="font-size: 32px;" id="dashAvgFuel">--</h2>
+                        <p style="font-size: 12px; color: var(--text-muted);">Average Fuel Level</p>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header"><h3>Top Vehicles by Distance</h3></div>
+                    <ul class="data-list" id="dashTopVehicles">
+                        <li class="data-list-item"><span>No distance data yet</span><strong>0 km</strong></li>
+                    </ul>
+                </div>
+
+                <div class="card">
+                    <div class="card-header"><h3>Quick Actions</h3></div>
+                    <div class="btn-grid">
+                        <button type="button" class="action-btn" onclick="openAddVehicleModal()"><i class="fa-solid fa-square-plus" style="color:var(--blue)"></i> Add New Vehicle</button>
+                        <button type="button" class="action-btn" onclick="window.location.href='{% url 'drivers' %}'"><i class="fa-solid fa-user-plus" style="color:var(--green)"></i> Add New Driver</button>
+                        <button type="button" class="action-btn" onclick="window.location.href='{% url 'geofences' %}'"><i class="fa-solid fa-map-pin" style="color:var(--orange)"></i> Create Geofence</button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="footer-text">
+            <span>© 2026 T25 Tracker System. All rights reserved.</span>
+            <span>Version 1.0.0</span>
+        </div>
+    </div>
+
+    <script>
+    (function () {
+        const streetLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri',
+            maxZoom: 19
+        });
+        const satImagery = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri',
+            maxZoom: 19
+        });
+        const satLabels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+            maxZoom: 19
+        });
+        const satelliteHybrid = L.layerGroup([satImagery, satLabels]);
+
+        const dashMap = L.map('dashMap', { zoomControl: true, layers: [streetLayer] }).setView([5.7414, 0.0382], 13);
+        L.control.layers({ 'Street Map': streetLayer, 'Satellite': satelliteHybrid }, null, { position: 'topright' }).addTo(dashMap);
+
+        dashMap.on('baselayerchange', function (e) {
+            const el = document.getElementById('dashMap');
+            if (e.name === 'Satellite') el.classList.add('satellite-active');
+            else el.classList.remove('satellite-active');
+        });
+
+        const markers = {};
+        let initialFitDone = false;
+
+        function makePinIcon(v) {
+            const color = v.is_online ? '#20C997' : '#EF4444';
+            return L.divIcon({
+                className: 't25-pin-wrapper',
+                html: `<div style="position:relative; display:flex; flex-direction:column; align-items:center; transform:translate(-50%, -50%);">
+                    <div style="background:rgba(15,23,42,0.92); color:#fff; padding:3px 8px; border-radius:999px; font-size:10px; font-weight:700; white-space:nowrap; border:1px solid ${color}; margin-bottom:5px; box-shadow:0 2px 8px rgba(0,0,0,0.45);">
+                        ${v.plate_number} &bull; ${Math.round(v.speed)} km/h
+                    </div>
+                    <div style="position:relative; width:30px; height:30px; display:flex; align-items:center; justify-content:center;">
+                        ${v.is_online ? `<span style="position:absolute; inset:0; border-radius:50%; background:${color}; animation:t25Pulse 1.8s infinite;"></span>` : ''}
+                        <span style="width:24px; height:24px; border-radius:50%; background:${color}; border:2px solid #fff; box-shadow:0 2px 8px rgba(0,0,0,0.6); display:flex; align-items:center; justify-content:center;">
+                            <i class="fa-solid fa-car" style="font-size:11px; color:#fff;"></i>
+                        </span>
+                    </div>
+                </div>`,
+                iconSize: [0, 0],
+                iconAnchor: [0, 0]
+            });
+        }
+
+        function makePopupHtml(v) {
+            return `<div style="font-size:12px; line-height:1.5; min-width:170px;">
+                <strong style="font-size:13px;">${v.plate_number}</strong> <span style="color:${v.is_online ? '#10b981' : '#ef4444'}; font-weight:600;">(${v.is_online ? 'Online' : 'Offline'})</span><br>
+                <span>IMEI: <code>${v.imei}</code></span><br>
+                <span>Speed: <b>${Math.round(v.speed)} km/h</b> | Heading: <b>${v.heading_label}</b></span><br>
+                <span>Satellites: <b>${v.satellites}</b> | Ignition: <b>${v.ignition ? 'ON' : 'OFF'}</b></span><br>
+                <span>Battery: <b>${v.battery_voltage ? v.battery_voltage + ' V' : '--'}</b></span><br>
+                <small style="color:#6b7280;">Updated ${v.last_seen_ago}</small>
+            </div>`;
+        }
+
+        async function refreshDashboard() {
+            try {
+                const res = await fetch('/api/live-vehicles/');
+                if (!res.ok) return;
+                const data = await res.json();
+                const s = data.summary;
+                const vehicles = data.vehicles || [];
+
+                document.getElementById('dashTotalVehicles').textContent = s.total;
+                document.getElementById('dashOnlineVehicles').textContent = s.online;
+                document.getElementById('dashOfflineVehicles').textContent = s.offline;
+                document.getElementById('dashTotalDrivers').textContent = s.total_drivers ?? 0;
+                document.getElementById('dashActiveTrips').textContent = s.active_trips ?? 0;
+
+                const pct = (n) => s.total > 0 ? ((n / s.total) * 100).toFixed(1) : '0.0';
+                const onlinePctNum = s.total > 0 ? Math.round((s.online / s.total) * 100) : 0;
+                document.getElementById('dashStatusRing').style.background = `conic-gradient(#20c997 0% ${onlinePctNum}%, #263148 ${onlinePctNum}% 100%)`;
+                document.getElementById('dashOnlinePct').textContent = `${s.online} (${pct(s.online)}%)`;
+                document.getElementById('dashOfflinePct').textContent = `${s.offline} (${pct(s.offline)}%)`;
+
+                const topListEl = document.getElementById('dashTopVehicles');
+                const topVehicles = data.top_vehicles || [];
+                if (topVehicles.length === 0) {
+                    topListEl.innerHTML = '<li class="data-list-item"><span>No vehicles registered</span><strong>0 km</strong></li>';
+                } else {
+                    topListEl.innerHTML = topVehicles.map((item, idx) => `
+                        <li class="data-list-item"><span>${idx + 1}. ${item.plate_number}</span><strong>${item.distance_km.toFixed(2)} km</strong></li>
+                    `).join('');
+                }
+
+                const fueled = vehicles.filter(v => v.fuel_level !== null && v.fuel_level !== undefined);
+                if (fueled.length > 0) {
+                    const avgFuel = Math.round(fueled.reduce((acc, v) => acc + v.fuel_level, 0) / fueled.length);
+                    document.getElementById('dashAvgFuel').textContent = `${avgFuel}%`;
+                } else {
+                    document.getElementById('dashAvgFuel').textContent = 'N/A';
+                }
+
+                const alertsEl = document.getElementById('dashAlertsList');
+                if (data.alerts && data.alerts.length > 0) {
+                    alertsEl.innerHTML = data.alerts.slice(0, 3).map(a => `
+                        <div class="alert-item">
+                            <div class="alert-details">
+                                <div class="stat-icon icon-red" style="width:32px; height:32px;"><i class="fa-solid fa-gauge-high"></i></div>
+                                <div class="alert-text">
+                                    <h4>${a.title}</h4>
+                                    <p>${a.message}</p>
+                                </div>
+                            </div>
+                            <div class="alert-time">${a.time_ago}</div>
+                        </div>
+                    `).join('');
+                }
+
+                const bounds = [];
+                vehicles.forEach(v => {
+                    if (v.latitude === null || v.longitude === null) return;
+                    const pos = [v.latitude, v.longitude];
+                    bounds.push(pos);
+                    const icon = makePinIcon(v);
+                    if (markers[v.id]) {
+                        markers[v.id].setLatLng(pos).setIcon(icon).setPopupContent(makePopupHtml(v));
+                    } else {
+                        markers[v.id] = L.marker(pos, { icon }).addTo(dashMap).bindPopup(makePopupHtml(v));
+                    }
+                });
+                if (!initialFitDone && bounds.length > 0) {
+                    initialFitDone = true;
+                    if (bounds.length === 1) dashMap.setView(bounds[0], 15);
+                    else dashMap.fitBounds(bounds, { padding: [30, 30] });
+                }
+            } catch (err) {
+                console.error('Dashboard refresh error:', err);
+            }
+        }
+
+        refreshDashboard();
+        setInterval(refreshDashboard, 15000);
+        window.refreshDashboardNow = refreshDashboard;
+        window.onVehicleCreated = refreshDashboard;
+
+        const fsBtn = document.getElementById('dashFullscreenBtn');
+        if (fsBtn) {
+            fsBtn.addEventListener('click', () => {
+                if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+                else document.exitFullscreen().catch(() => {});
+            });
+        }
+    })();
+    </script>
+    {% include 'gpsAd/_add_vehicle_modal.html' %}
+    {% include 'gpsAd/_mobile_nav.html' %}
+</body>
+</html>

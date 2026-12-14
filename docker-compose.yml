@@ -1,0 +1,27 @@
+services:
+  web:
+    build: .
+    container_name: gps-t25-web
+    ports:
+      - "8000:8000"
+    environment:
+      - OWN_SERVER_URL=https://nanatrade-tracx-production.up.railway.app
+      - OWN_SERVER_API_KEY=
+      - TELTONIKA_PORT=5027
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./db.sqlite3:/app/db.sqlite3
+      - ./media:/app/media
+    restart: unless-stopped
+
+  # Optional: enable if you want Django's built-in Teltonika TCP server instead of own_server
+  # teltonika-tcp:
+  #   build: .
+  #   container_name: gps-t25-tcp
+  #   command: python manage.py run_teltonika_server --host 0.0.0.0 --port 5027 --auto-register
+  #   ports:
+  #     - "5027:5027"
+  #   volumes:
+  #     - ./db.sqlite3:/app/db.sqlite3
+  #   restart: unless-stopped

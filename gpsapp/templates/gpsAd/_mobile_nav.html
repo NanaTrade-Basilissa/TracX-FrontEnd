@@ -1,0 +1,414 @@
+{% load static %}
+<!-- Shared Mobile Navigation (Top Bar + Slide-Out Drawer + Bottom Tab Bar) -->
+<style>
+    .mobile-topbar,
+    .mobile-bottom-nav,
+    .mobile-nav-backdrop,
+    .mobile-drawer-close {
+        display: none;
+    }
+
+    @media (max-width: 960px) {
+        html,
+        body {
+            flex-direction: column !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            height: auto !important;
+            min-height: 100vh !important;
+            overflow-y: auto !important;
+            overflow-x: hidden !important;
+        }
+
+        .app-container,
+        .dashboard-container,
+        .main-wrapper {
+            flex-direction: column !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            height: auto !important;
+            overflow-x: hidden !important;
+        }
+
+        .mobile-topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 58px;
+            padding: 0 14px;
+            background: rgba(17, 22, 34, 0.96);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid #212a3d;
+            z-index: 8500;
+        }
+
+        .mobile-topbar-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .mobile-hamburger-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            border: 1px solid #263148;
+            background: #151c2c;
+            color: #fff;
+            font-size: 17px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .mobile-brand {
+            font-size: 16px;
+            font-weight: 700;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .mobile-live-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #20c997;
+            box-shadow: 0 0 8px #20c997;
+            display: inline-block;
+        }
+
+        .mobile-add-btn {
+            padding: 7px 12px;
+            border-radius: 9px;
+            border: none;
+            background: #2F6BF2;
+            color: #fff;
+            font-size: 12px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .mobile-nav-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.65);
+            z-index: 8900;
+            backdrop-filter: blur(2px);
+        }
+
+        .mobile-nav-backdrop.open {
+            display: block;
+        }
+
+        .sidebar {
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            bottom: 0 !important;
+            width: 270px !important;
+            max-width: 82vw !important;
+            height: 100vh !important;
+            z-index: 9000 !important;
+            transform: translateX(-105%);
+            transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            overflow-y: auto !important;
+            box-shadow: 8px 0 30px rgba(0, 0, 0, 0.55);
+            padding-bottom: 24px !important;
+        }
+
+        .sidebar.mobile-open {
+            transform: translateX(0);
+        }
+
+        .mobile-drawer-close {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 20px;
+            border-bottom: 1px solid #212a3d;
+            margin-bottom: 8px;
+            color: #fff;
+            font-weight: 700;
+            font-size: 15px;
+        }
+
+        .mobile-drawer-close button {
+            background: #151c2c;
+            border: 1px solid #263148;
+            color: #8a99ad;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .main-content {
+            margin-left: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            padding: 72px 12px 86px 12px !important;
+            overflow-x: hidden !important;
+            box-sizing: border-box !important;
+        }
+
+        .main-content > *,
+        .card,
+        .stat-card,
+        section {
+            min-width: 0 !important;
+            max-width: 100% !important;
+            box-sizing: border-box !important;
+        }
+
+        .top-header,
+        .main-header,
+        .header,
+        .header-actions,
+        .header-controls,
+        .inspector-actions,
+        .btn-grid,
+        .tab-header,
+        .pagination,
+        .donut-chart-box,
+        .footer,
+        .footer-text {
+            flex-wrap: wrap !important;
+            gap: 10px !important;
+            max-width: 100% !important;
+        }
+
+        .search-bar,
+        .header-actions,
+        .header-controls,
+        .search-box {
+            width: 100% !important;
+            max-width: 100% !important;
+        }
+
+        .search-bar input,
+        .search-box input {
+            width: 100% !important;
+        }
+
+        .stats-row,
+        .top-banners,
+        .metrics-row,
+        .metrics-five-grid,
+        .metrics-six-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 12px !important;
+        }
+
+        .middle-row,
+        .bottom-row,
+        .tracking-grid,
+        .tracking-workspace,
+        .bottom-analytics,
+        .bottom-analytics-grid,
+        .bottom-analytics-four,
+        .bottom-analytics-three,
+        .bottom-split-grid,
+        .middle-workspace-grid,
+        .middle-split-grid,
+        .analytics-grid,
+        .categories-grid,
+        .category-row-pair,
+        .types-grid,
+        .form-grid,
+        .form-row,
+        .dashboard-grid,
+        .kpi-grid,
+        .charts-grid,
+        .content-grid,
+        .main-grid {
+            grid-template-columns: 1fr !important;
+        }
+
+        .card,
+        .stat-card {
+            min-width: 0 !important;
+        }
+
+        .live-map-container,
+        #liveMap,
+        #dashMap {
+            min-height: 300px !important;
+            height: 300px !important;
+        }
+
+        .responsive-table {
+            width: 100% !important;
+            max-width: 100% !important;
+            overflow-x: auto !important;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        table {
+            display: block !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            overflow-x: auto !important;
+            white-space: nowrap;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .mobile-bottom-nav {
+            display: flex;
+            align-items: center;
+            justify-content: space-around;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 64px;
+            background: rgba(17, 22, 34, 0.97);
+            backdrop-filter: blur(12px);
+            border-top: 1px solid #212a3d;
+            z-index: 8500;
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        .mobile-bottom-nav a,
+        .mobile-bottom-nav button {
+            flex: 1;
+            height: 100%;
+            background: none;
+            border: none;
+            color: #8a99ad;
+            text-decoration: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            font-size: 11px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: color 0.15s ease;
+        }
+
+        .mobile-bottom-nav a i,
+        .mobile-bottom-nav button i {
+            font-size: 17px;
+        }
+
+        .mobile-bottom-nav a.active,
+        .mobile-bottom-nav button.active {
+            color: #2F6BF2;
+            font-weight: 700;
+        }
+    }
+
+    @media (max-width: 600px) {
+        .stats-row,
+        .top-banners,
+        .metrics-row,
+        .metrics-five-grid,
+        .metrics-six-grid {
+            grid-template-columns: 1fr !important;
+        }
+    }
+</style>
+
+<div class="mobile-topbar">
+    <div class="mobile-topbar-left">
+        <button type="button" class="mobile-hamburger-btn" id="mobileMenuBtn" aria-label="Open navigation menu">
+            <i class="fa-solid fa-bars"></i>
+        </button>
+        <div class="mobile-brand">
+            <span class="mobile-live-dot"></span>
+            <img src="{% static 'logos/tracker logo.png' %}" alt="Basilissa Tracker" style="height:38px; width:auto; object-fit:contain; border-radius:6px;">
+        </div>
+    </div>
+    <div style="display:flex; align-items:center; gap:8px;">
+        <button type="button" class="mobile-hamburger-btn" id="mobileThemeBtn" aria-label="Toggle dark or light theme" onclick="if (window.toggleT25Theme) window.toggleT25Theme();">
+            <i class="fa-solid fa-sun" id="mobileThemeIcon"></i>
+        </button>
+        <button type="button" class="mobile-add-btn" id="mobileQuickAddBtn">
+            <i class="fa-solid fa-plus"></i> Add Tracker
+        </button>
+    </div>
+</div>
+
+<div class="mobile-nav-backdrop" id="mobileNavBackdrop"></div>
+
+<nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Mobile quick navigation">
+    <a href="{% url 'dashboard' %}" data-path="/dash/"><i class="fa-solid fa-chart-pie"></i><span>Dashboard</span></a>
+    <a href="{% url 'liverack' %}" data-path="/liveT/"><i class="fa-solid fa-location-dot"></i><span>Live Map</span></a>
+    <a href="{% url 'vehicles' %}" data-path="/vehicles/"><i class="fa-solid fa-car"></i><span>Vehicles</span></a>
+    <a href="{% url 'alerts' %}" data-path="/alerts/"><i class="fa-solid fa-bell"></i><span>Alerts</span></a>
+    <button type="button" id="mobileBottomMenuBtn"><i class="fa-solid fa-grip"></i><span>More</span></button>
+</nav>
+
+<script>
+(function () {
+    const sidebar = document.querySelector('.sidebar');
+    const backdrop = document.getElementById('mobileNavBackdrop');
+    const menuBtn = document.getElementById('mobileMenuBtn');
+    const bottomMenuBtn = document.getElementById('mobileBottomMenuBtn');
+    const quickAddBtn = document.getElementById('mobileQuickAddBtn');
+
+    if (sidebar && !sidebar.querySelector('.mobile-drawer-close')) {
+        const closeHeader = document.createElement('div');
+        closeHeader.className = 'mobile-drawer-close';
+        closeHeader.innerHTML = '<span><i class="fa-solid fa-location-crosshairs" style="color:#2F6BF2; margin-right:8px;"></i>Navigation</span><button type="button" id="mobileDrawerCloseBtn" aria-label="Close menu">&times;</button>';
+        sidebar.insertBefore(closeHeader, sidebar.firstChild);
+    }
+
+    function openDrawer() {
+        if (!sidebar) return;
+        sidebar.classList.add('mobile-open');
+        backdrop.classList.add('open');
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeDrawer() {
+        if (!sidebar) return;
+        sidebar.classList.remove('mobile-open');
+        backdrop.classList.remove('open');
+        document.body.style.overflow = '';
+    }
+
+    if (menuBtn) menuBtn.addEventListener('click', openDrawer);
+    if (bottomMenuBtn) bottomMenuBtn.addEventListener('click', openDrawer);
+    if (backdrop) backdrop.addEventListener('click', closeDrawer);
+    const closeBtn = document.getElementById('mobileDrawerCloseBtn');
+    if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
+
+    if (sidebar) {
+        sidebar.querySelectorAll('a').forEach(link => {
+            link.addEventListener('click', closeDrawer);
+        });
+    }
+
+    if (quickAddBtn) {
+        quickAddBtn.addEventListener('click', function () {
+            if (typeof window.openAddVehicleModal === 'function') {
+                window.openAddVehicleModal();
+            } else {
+                window.location.href = "{% url 'vehicles' %}";
+            }
+        });
+    }
+
+    const currentPath = window.location.pathname;
+    document.querySelectorAll('#mobileBottomNav a[data-path]').forEach(a => {
+        if (currentPath === a.dataset.path) {
+            a.classList.add('active');
+        }
+    });
+})();
+</script>

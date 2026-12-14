@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>T25 Tracker - Device Management Dashboard</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <style>
+      /* SYSTEM STYLE RESET & MAIN PALETTE CODES */
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      }
+
+      body {
+        background-color: #0b111e;
+        color: #e2e8f0;
+        min-height: 100vh;
+      }
+
+      /* APP CONTAINER FRAMEWORK */
+      .dashboard-container {
+        display: flex;
+      }
+
+      /* GLOBAL SIDEBAR NAVIGATION */
+      .sidebar {
+        width: 240px;
+        background-color: #111827;
+        height: 100vh;
+        position: sticky;
+        top: 0;
+        display: flex;
+        flex-direction: column;
+        padding: 20px;
+        border-right: 1px solid #1f2937;
+      }
+
+      .logo {
+        font-size: 20px;
+        font-weight: bold;
+        color: #38bdf8;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 30px;
+      }
+
+      .nav-menu {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        flex-grow: 1;
+      }
+
+      .nav-menu a, .logout a {
+        color: #9ca3af;
+        text-decoration: none;
+        padding: 10px 12px;
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 14px;
+        transition: all 0.2s ease;
+      }
+
+      .nav-menu a:hover, .nav-menu a.active {
+        background-color: #1e1b4b;
+        color: #818cf8;
+      }
+
+      .logout {
+        border-top: 1px solid #1f2937;
+        padding-top: 15px;
+      }
+
+      /* VIEWPORT DISPLAY LAYER */
+      .main-content {
+        flex-grow: 1;
+        padding: 25px;
+        max-width: calc(100% - 240px);
+      }
+
+      /* APPLICATION CONTROLS AREA HEADER */
+      .main-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 25px;
+      }
+
+      .main-header h1 {
+        font-size: 24px;
+        font-weight: 600;
+      }
+
+      .subtitle {
+        color: #6b7280;
+        font-size: 14px;
+        margin-top: 2px;
+      }
+
+      .header-controls {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+      }
+
+      .date-picker, .search-box input {
+        background-color: #1f2937;
+        border: 1px solid #374151;
+        padding: 8px 14px;
+        border-radius: 6px;
+        font-size: 14px;
+        color: #e2e8f0;
+      }
+
+      .search-box {
+        position: relative;
+      }
+
+      .search-box i {
+        position: absolute;
+        right: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #6b7280;
+      }
+
+      .profile-area {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+      }
+
+      .user-avatar {
+        background-color: #374151;
+        width: 35px;
+        height: 35px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        font-size: 12px;
+      }
+
+      /* STAT BANNER PANEL STRIPS */
+      .top-banners {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 20px;
+        margin-bottom: 25px;
+      }
+
+      .banner-card {
+        border-radius: 8px;
+        padding: 20px;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+      }
+
+      .banner-purple { background: linear-gradient(135deg, #5b21b6, #3730a3); }
+      .banner-green { background: linear-gradient(135deg, #15803d, #14532d); }
+      .banner-blue { background: linear-gradient(135deg, #1d4ed8, #1e3a8a); }
+
+      .banner-icon {
+        width: 50px;
+        height: 50px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.15);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+      }
+
+      .banner-info p {
+        font-size: 13px;
+        opacity: 0.8;
+      }
+
+      .banner-info h2 {
+        font-size: 26px;
+        font-weight: bold;
+        margin: 2px 0;
+      }
+
+      /* CARD STRUCTURE RULES */
+      .card {
+        background-color: #111827;
+        border: 1px solid #1f2937;
+        border-radius: 8px;
+        padding: 20px;
+      }
+
+      .card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 15px;
+      }
+
+      .card-header h3 {
+        font-size: 16px;
+        font-weight: 500;
+        color: #f3f4f6;
+      }
+
+      .text-link {
+        font-size: 12px;
+        color: #6366f1;
+        text-decoration: none;
+        cursor: pointer;
+      }
+
+      /* MIDDLE ROW COMBINATIONS */
+      .middle-workspace-grid {
+        display: grid;
+        grid-template-columns: 5.5fr 4.5fr;
+        gap: 20px;
+        margin-bottom: 25px;
+      }
+
+      .inner-flex-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      /* HARDWARE SUMMARY SUB-FILTERS */
+      .form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 15px;
+        margin-bottom: 12px;
+      }
+
+      .form-group {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .form-group label {
+        font-size: 12px;
+        color: #9ca3af;
+      }
+
+      .form-group select, .form-group input {
+        background-color: #1f2937;
+        border: 1px solid #374151;
+        color: #f3f4f6;
+        padding: 10px;
+        border-radius: 6px;
+        font-size: 13px;
+        outline: none;
+      }
+
+      .sub-tabs {
+        display: flex;
+        gap: 15px;
+        font-size: 12px;
+        color: #9ca3af;
+        margin-bottom: 10px;
+      }
+      .sub-tabs span.active { color: #f3f4f6; font-weight: 500; border-bottom: 2px solid #6366f1; padding-bottom: 2px;}
+
+      .multi-select-box {
+        background-color: #1f2937;
+        border: 1px solid #374151;
+        border-radius: 6px;
+        padding: 8px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        min-height: 70px;
+        align-content: flex-start;
+      }
+
+      .chip {
+        background-color: #374151;
+        color: #f3f4f6;
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-size: 11px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .chip i { cursor: pointer; color: #9ca3af; }
+      .chip i:hover { color: #ef4444; }
+
+      /* LINE CHART SIMULATOR CONTROLS */
+      .trend-chart-box {
+        height: 155px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .trend-legends {
+        display: flex;
+        gap: 12px;
+        font-size: 11px;
+        color: #9ca3af;
+      }
+      .legend-item { display: flex; align-items: center; gap: 4px; }
+      .legend-item .dot { width: 8px; height: 8px; border-radius: 50%; }
+      .dot-blue { background-color: #3b82f6; }
+      .dot-red { background-color: #ef4444; }
+      .dot-green { background-color: #10b981; }
+
+      /* RECENT DEVICE LOG TABLES */
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+        font-size: 13px;
+      }
+      th, td {
+        padding: 11px 8px;
+        border-bottom: 1px solid #1f2937;
+      }
+      th { color: #6b7280; font-weight: 500; }
+
+      /* FIRMWARE VERTICAL COLUMN CHARTS */
+      .firmware-chart-container {
+        display: flex;
+        justify-content: space-around;
+        align-items: flex-end;
+        height: 145px;
+        border-bottom: 1px solid #374151;
+        padding-bottom: 5px;
+      }
+      .fw-bar-group {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        width: 18%;
+      }
+      .fw-bar {
+        width: 100%;
+        border-radius: 4px 4px 0 0;
+      }
+      .fw-blue { background-color: #3b82f6; height: 110px; }
+      .fw-orange { background-color: #f97316; height: 75px; }
+      .fw-red { background-color: #ef4444; height: 45px; }
+      .fw-green { background-color: #10b981; height: 20px; }
+      .fw-label { font-size: 11px; color: #9ca3af; }
+
+      /* FOOTER ANALYTICS GRID BLOCKS */
+      .bottom-analytics-grid {
+        display: grid;
+        grid-template-columns: 1fr 0.9fr 1.1fr 1fr;
+        gap: 15px;
+      }
+
+      /* GENERIC MINI COLUMN CHART ENGINE */
+      .mini-v-chart {
+        display: flex;
+        justify-content: space-around;
+        align-items: flex-end;
+        height: 110px;
+        border-bottom: 1px solid #374151;
+        padding-bottom: 5px;
+        margin-top: 10px;
+      }
+      .m-bar { width: 18%; border-radius: 2px 2px 0 0; }
+      .mb-1 { background-color: #3b82f6; height: 90px; }
+      .mb-2 { background-color: #f97316; height: 55px; }
+      .mb-3 { background-color: #ef4444; height: 35px; }
+      .mb-4 { background-color: #10b981; height: 15px; }
+      .m-label { font-size: 9px; color: #6b7280; text-align: center; margin-top: 4px; white-space: nowrap;}
+
+      /* DONUT CHART COMPONENT DESIGNS */
+      .donut-layout {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 110px;
+        margin-top: 10px;
+      }
+      .donut-circle {
+        width: 75px;
+        height: 75px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .dc-status { background: conic-gradient(#10b981 0% 35%, #fde047 35% 55%, #6b7280 55% 70%, #ef4444 70% 100%); }
+      .dc-age { background: conic-gradient(#8b5cf6 0% 20%, #3b82f6 20% 50%, #10b981 50% 70%, #f59e0b 70% 100%); }
+      
+      .donut-hole {
+        width: 45px;
+        height: 45px;
+        background-color: #111827;
+        border-radius: 50%;
+      }
+      .donut-legends-box {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 10px;
+        color: #9ca3af;
+      }
+
+  </style>
+</head>
+<body>
+
+  <div class="dashboard-container">
+    
+    {% include 'gpsAd/_sidebar.html' %}
+
+    <main class="main-content">
+    <div class="main-header" style="display:flex; justify-content:space-between; align-items:center;">
+        <div><h2>Device Management</h2><p style="color:#9ca3af; font-size:13px;">Live Teltonika FMB920 hardware &amp; SIM telemetry synced from own_server (:5999)</p></div>
+        <button type="button" onclick="openAddVehicleModal()" style="background:#2F6BF2; color:#fff; border:none; padding:10px 16px; border-radius:8px; font-weight:600; cursor:pointer;"><i class="fa-solid fa-plus"></i> Add Tracker</button>
+    </div>
+    <section class="top-banners" style="grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:20px;">
+        <div class="card" style="padding:16px;"><small style="color:#9ca3af;">Total Trackers</small><h3 id="devTotal" style="font-size:24px; margin-top:6px;">0</h3></div>
+        <div class="card" style="padding:16px;"><small style="color:#9ca3af;">Online</small><h3 id="devOnline" style="font-size:24px; margin-top:6px; color:#20c997;">0</h3></div>
+        <div class="card" style="padding:16px;"><small style="color:#9ca3af;">Offline</small><h3 id="devOffline" style="font-size:24px; margin-top:6px; color:#ef4444;">0</h3></div>
+    </section>
+    <div class="card" style="padding:20px;">
+        <h4 style="margin-bottom:12px;">Registered Teltonika Devices</h4>
+        <div class="responsive-table">
+            <table style="width:100%; border-collapse:collapse;">
+                <thead><tr><th>IMEI</th><th>Vehicle</th><th>Status</th><th>Satellites</th><th>Battery / Ext</th><th>GSM Signal</th><th>Odometer</th><th>Last Seen</th><th>Actions</th></tr></thead>
+                <tbody id="devicesTableBody"><tr><td colspan="9" style="color:#9ca3af;">Loading devices...</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+    <script>
+    async function loadDevices() {
+        const res = await fetch('/api/devices/');
+        if (!res.ok) return;
+        const data = await res.json();
+        const s = data.summary || {};
+        document.getElementById('devTotal').textContent = s.total || 0;
+        document.getElementById('devOnline').textContent = s.online || 0;
+        document.getElementById('devOffline').textContent = s.offline || 0;
+        const tbody = document.getElementById('devicesTableBody');
+        const rows = data.devices || [];
+        if (!rows.length) {
+            tbody.innerHTML = '<tr><td colspan="9" style="color:#9ca3af;">No devices registered yet.</td></tr>';
+            return;
+        }
+        window._cachedDevices = rows;
+        tbody.innerHTML = rows.map(d => `<tr>
+            <td><code>${d.imei}</code></td>
+            <td><strong>${d.plate_number}</strong><br><small style="color:#9ca3af;">${d.name || 'FMB920'}</small></td>
+            <td style="color:${d.is_online ? '#20c997' : '#ef4444'};">${d.is_online ? 'Online' : 'Offline'}</td>
+            <td>${d.satellites ?? '--'}</td>
+            <td>${d.battery_voltage !== null ? d.battery_voltage + ' V' : '--'} / ${d.external_voltage !== null ? d.external_voltage + ' V' : '--'}</td>
+            <td>${d.gsm_signal ?? '--'}</td>
+            <td>${d.odometer_km !== null ? d.odometer_km.toLocaleString() + ' km' : '--'}</td>
+            <td>${d.last_seen_ago}</td>
+            <td><button type="button" onclick="editDevice(${d.id})" style="background:none; border:none; color:#2F6BF2; cursor:pointer;"><i class="fa-solid fa-pen-to-square"></i> Edit</button></td>
+        </tr>`).join('');
+    }
+    window.editDevice = function (id) {
+        const d = (window._cachedDevices || []).find(x => x.id === id);
+        if (!d) return;
+        openEditModal({
+            title: `Edit Tracker ${d.imei}`,
+            saveUrl: `/api/vehicles/${id}/update/`,
+            deleteUrl: `/api/vehicles/${id}/delete/`,
+            fields: [
+                { name: 'plate_number', label: 'Plate Number', value: d.plate_number, required: true },
+                { name: 'name', label: 'Device / Vehicle Name', value: d.name },
+                { name: 'imei', label: 'FMB920 IMEI', value: d.imei, required: true }
+            ],
+            onDone: loadDevices
+        });
+    };
+    loadDevices();
+    setInterval(loadDevices, 15000);
+    window.onVehicleCreated = loadDevices;
+    </script>
+    {% include 'gpsAd/_add_vehicle_modal.html' %}
+</main>
+  </div>
+
+    {% include 'gpsAd/_mobile_nav.html' %}
+</body>
+</html>

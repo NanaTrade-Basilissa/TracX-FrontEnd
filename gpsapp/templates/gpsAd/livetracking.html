@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>T25 Tracker - Live Tracking</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<style>
+        /* --- Root Theming and Layout Structural Framework --- */
+    :root {
+        --bg-main: #0B0E14;
+        --bg-card: #121824;
+        --bg-sidebar: #0F131C;
+        --text-primary: #FFFFFF;
+        --text-secondary: #8A94A6;
+        --accent-blue: #2F6BF2;
+        --accent-green: #20C997;
+        --accent-red: #DC3545;
+        --accent-orange: #FD7E14;
+        --border-color: #1F2839;
+    }
+
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+
+    body {
+        background-color: var(--bg-main);
+        color: var(--text-primary);
+    }
+
+    .dashboard-container {
+        display: flex;
+        min-height: 100vh;
+    }
+
+    /* --- Sidebar Component styling --- */
+    .sidebar {
+        width: 260px;
+        background-color: var(--bg-sidebar);
+        border-right: 1px solid var(--border-color);
+        display: flex;
+        flex-direction: column;
+    }
+
+    .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 25px;
+        color: var(--accent-green);
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .nav-links {
+        padding: 15px 0;
+        display: flex;
+        flex-direction: column;
+        flex-grow: 1;
+    }
+
+    .nav-links a {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        padding: 12px 25px;
+        color: var(--text-secondary);
+        text-decoration: none;
+        font-size: 0.95rem;
+    }
+
+    .nav-links a.active {
+        color: var(--text-primary);
+        background-color: #192231;
+        border-left: 4px solid var(--accent-blue);
+    }
+
+    .badge-link {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        width: 100%;
+    }
+
+    .nav-badge {
+        background-color: var(--accent-red);
+        color: white;
+        font-size: 0.75rem;
+        padding: 2px 8px;
+        border-radius: 10px;
+        margin-left: auto;
+    }
+
+    .logout {
+        padding: 20px 0;
+        border-top: 1px solid var(--border-color);
+    }
+
+    .logout a {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        padding: 0 25px;
+        color: var(--text-secondary);
+        text-decoration: none;
+    }
+
+    /* --- Main Workspace Frame --- */
+    .main-content {
+        flex-grow: 1;
+        padding: 25px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        max-width: calc(100vw - 260px);
+    }
+
+    .card {
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+    }
+
+    /* --- Top App Navigation Bar --- */
+    .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .header-title h1 {
+        font-size: 1.5rem;
+        display: flex;
+        align-items: center;
+    }
+
+    .live-dot {
+        width: 8px;
+        height: 8px;
+        background-color: var(--accent-green);
+        border-radius: 50%;
+        margin-left: 12px;
+    }
+
+    .live-text {
+        font-size: 0.8rem;
+        color: var(--accent-green);
+        margin-left: 5px;
+    }
+
+    .header-title p {
+        color: var(--text-secondary);
+        font-size: 0.85rem;
+        margin-top: 4px;
+    }
+
+    .header-controls {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+    }
+
+    .search-box {
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+        padding: 8px 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .search-box input {
+        background: transparent;
+        border: none;
+        color: white;
+        outline: none;
+    }
+
+    .notification-badge {
+        position: relative;
+        background: transparent;
+        border: none;
+        color: var(--text-secondary);
+        font-size: 1.2rem;
+        cursor: pointer;
+    }
+
+    .notification-badge .badge {
+        position: absolute;
+        top: -5px;
+        right: -5px;
+        background-color: var(--accent-red);
+        color: white;
+        font-size: 0.7rem;
+        padding: 1px 5px;
+        border-radius: 50%;
+    }
+
+    .profile {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .profile img { border-radius: 50%; }
+
+    .profile-info {
+        display: flex;
+        flex-direction: column;
+        font-size: 0.8rem;
+    }
+
+    .profile-info .role { color: var(--text-secondary); font-size: 0.7rem; }
+
+    /* --- Sub-header Quick Configuration Row --- */
+    .map-layers-row {
+        display: flex;
+        gap: 10px;
+    }
+
+    .layer-btn {
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-color);
+        color: var(--text-secondary);
+        padding: 8px 16px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 0.85rem;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .layer-btn:hover {
+        color: white;
+        border-color: var(--accent-blue);
+    }
+
+    /* --- Tracking Workspace 3-Column Layout --- */
+    .tracking-workspace {
+        display: grid;
+        grid-template-columns: 320px 1fr 340px;
+        gap: 15px;
+        height: 520px;
+    }
+
+    /* --- Left Column: Registry Sidebar --- */
+    .vehicle-sidebar {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .tab-header {
+        display: flex;
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .tab-header .tab {
+        flex: 1;
+        text-align: center;
+        padding: 12px;
+        font-size: 0.8rem;
+        color: var(--text-secondary);
+        cursor: pointer;
+    }
+
+    .tab-header .tab.active {
+        color: white;
+        border-bottom: 2px solid var(--accent-blue);
+    }
+
+    .filter-search {
+        display: flex;
+        padding: 12px;
+        gap: 8px;
+    }
+
+    .filter-search input {
+        flex-grow: 1;
+        background-color: #171E2E;
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+        padding: 8px;
+        color: white;
+        font-size: 0.85rem;
+    }
+
+    .filter-btn {
+        background-color: #171E2E;
+        border: 1px solid var(--border-color);
+        color: white;
+        padding: 8px 12px;
+        border-radius: 4px;
+        cursor: pointer;
+    }
+
+    .vehicle-list {
+        list-style: none;
+        overflow-y: auto;
+        flex-grow: 1;
+    }
+
+    .vehicle-list li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px;
+        border-bottom: 1px solid var(--border-color);
+        cursor: pointer;
+    }
+
+    .vehicle-list li.active-item {
+        background-color: #1B2436;
+    }
+
+    .v-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .v-icon.online { background-color: rgba(32, 201, 151, 0.15); color: var(--accent-green); }
+    .v-icon.offline { background-color: rgba(220, 53, 69, 0.15); color: var(--accent-red); }
+
+    .v-info h4 { font-size: 0.9rem; font-weight: 600; }
+    .v-info p { font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px; }
+
+    .v-status {
+        margin-left: auto;
+        font-size: 0.8rem;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .status-indicator {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+    }
+
+    .online-dot { background-color: var(--accent-green); }
+    .offline-dot { background-color: var(--accent-red); }
+    .text-green { color: var(--accent-green); }
+    .text-red { color: var(--accent-red); }
+
+    .pagination {
+        padding: 12px;
+        border-top: 1px solid var(--border-color);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.75rem;
+        color: var(--text-secondary);
+    }
+
+    .page-arrows {
+        display: flex;
+        gap: 5px;
+    }
+
+    .page-arrows button {
+        background: transparent;
+        border: 1px solid var(--border-color);
+        color: white;
+        padding: 4px 8px;
+        border-radius: 3px;
+        cursor: pointer;
+    }
+
+    /* --- Center Column: Geo Map Workspace --- */
+    .live-map-container {
+        position: relative;
+        background-color: #161D2A;
+        overflow: hidden;
+    }
+
+    .map-controls-left {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        z-index: 10;
+    }
+
+    .map-controls-left button {
+        width: 32px;
+        height: 32px;
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-color);
+        color: white;
+        border-radius: 4px;
+        cursor: pointer;
+    }
+
+    .map-scale {
+        position: absolute;
+        bottom: 20px;
+        left: 20px;
+        font-size: 0.7rem;
+        color: var(--text-secondary);
+        border-left: 2px solid white;
+        border-bottom: 2px solid white;
+        padding-left: 5px;
+    }
+
+    .mock-map-graphics {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .map-watermark {
+        color: #242E42;
+        font-weight: bold;
+    }
+
+    .map-pin {
+        position: absolute;
+        padding: 6px 12px;
+        border-radius: 6px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-align: center;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+
+    .pin-green { background-color: var(--accent-green); color: #000; }
+
+    /* --- Right Column: Vehicle Telemetry Inspector --- */
+    .vehicle-inspector {
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+    }
+
+    .inspector-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+    }
+
+    .inspector-title {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+    }
+
+    .inspector-title h3 { font-size: 1.1rem; }
+    .inspector-title p { font-size: 0.75rem; color: var(--text-secondary); }
+
+    .badge-status-online {
+        background-color: rgba(32, 201, 151, 0.15);
+        color: var(--accent-green);
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+    .inspector-tabs {
+        display: flex;
+        gap: 15px;
+        border-bottom: 1px solid var(--border-color);
+        padding-bottom: 8px;
+        font-size: 0.85rem;
+        color: var(--text-secondary);
+    }
+
+    .inspector-tabs span.active {
+        color: white;
+        font-weight: 600;
+        border-bottom: 2px solid var(--accent-blue);
+        padding-bottom: 8px;
+    }
+
+    .telemetry-data {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        flex-grow: 1;
+        overflow-y: auto;
+    }
+
+    .data-row {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        font-size: 0.85rem;
+    }
+
+    .data-row i {
+        color: var(--text-secondary);
+        width: 16px;
+        text-align: center;
+    }
+
+    .data-row small { color: var(--text-secondary); display: block; font-size: 0.75rem; }
+
+    .progress-bar {
+        width: 120px;
+        height: 6px;
+        background-color: #242E42;
+        border-radius: 3px;
+        display: inline-block;
+        margin-right: 8px;
+        vertical-align: middle;
+    }
+
+    .progress {
+        height: 100%;
+        background-color: var(--accent-green);
+        border-radius: 3px;
+    }
+
+    .inspector-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+    }
+
+    .inspector-actions button {
+        padding: 10px;
+        border: none;
+        border-radius: 6px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+    }
+
+    .btn-command { background-color: var(--accent-green); color: #000; }
+    .btn-streetview { background-color: #1F2839; color: white; border: 1px solid var(--border-color); }
+
+    /* --- Bottom Metrics Row Panel --- */
+    .bottom-analytics {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 15px;
+    }
+
+    .bottom-analytics .card {
+        padding: 15px;
+    }
+
+    .bottom-analytics h3 {
+        font-size: 0.95rem;
+        color: var(--text-secondary);
+        margin-bottom: 12px;
+    }
+
+    .donut-chart-box {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+    }
+
+    .speed-donut {
+        width: 65px;
+        height: 65px;
+        border-radius: 50%;
+        border: 8px solid var(--accent-blue);
+        border-top-color: var(--accent-orange);
+        border-bottom-color: var(--accent-green);
+    }
+
+    .chart-legend-list {
+        list-style: none;
+        font-size: 0.75rem;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .legend-color {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        margin-right: 6px;
+    }
+
+    .speed-low { background-color: var(--accent-green); }
+    .speed-mid { background-color: var(--accent-blue); }
+    .speed-high { background-color: var(--accent-orange); }
+
+    .gauge-chart-box {
+        text-align: center;
+    }
+
+    .semi-circle-gauge h2 { font-size: 1.5rem; }
+    .semi-circle-gauge p { font-size: 0.75rem; color: var(--text-secondary); }
+
+    .gauge-footer-stats {
+        display: flex;
+        justify-content: space-around;
+        font-size: 0.8rem;
+        margin-top: 8px;
+        border-top: 1px solid var(--border-color);
+        padding-top: 8px;
+    }
+
+    .clean-alert-list {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .clean-alert-list li {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 0.8rem;
+    }
+
+    .clean-alert-list .time { margin-left: auto; color: var(--text-secondary); font-size: 0.7rem; }
+
+    .activity-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.75rem;
+    }
+
+    .activity-table td {
+        padding: 6px 4px;
+        border-bottom: 1px solid #161D2A;
+    }
+
+    .indicator-dot {
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        margin-right: 4px;
+    }
+
+    .indicator-dot.green { background-color: var(--accent-green); }
+    .indicator-dot.red { background-color: var(--accent-red); }
+</style>
+<body>
+    <div class="dashboard-container">
+        
+        <!-- Sidebar Navigation -->
+        {% include 'gpsAd/_sidebar.html' %}
+
+        <!-- Main Workspace -->
+        <main class="main-content">
+            
+            <!-- Top App Header Bar -->
+            <header class="header">
+                <div class="header-title">
+                    <h1>Live Tracking <span class="live-dot"></span><span class="live-text">Live</span></h1>
+                    <p>Real-time tracking and monitoring of all vehicles</p>
+                </div>
+                <div class="header-controls">
+                    <div class="search-box">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" placeholder="Search vehicles, drivers...">
+                    </div>
+                    <button class="icon-btn notification-badge"><i class="fa-solid fa-bell"></i><span class="badge">5</span></button>
+                    <div class="profile">
+                        <img src="https://via.placeholder.com/35" alt="Admin Profile">
+                        <div class="profile-info">
+                            <span class="name">Admin</span>
+                            <span class="role">Super Admin</span>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Map Layer Options Sub-header -->
+            <div class="map-layers-row">
+                <button type="button" class="layer-btn" id="btnToggleGeofences"><i class="fa-solid fa-draw-polygon"></i> Geofences</button>
+                <button type="button" class="layer-btn" id="btnToggleTraffic"><i class="fa-solid fa-traffic-light"></i> Traffic</button>
+                <button type="button" class="layer-btn" id="btnToggleHeatmap"><i class="fa-solid fa-fire"></i> Heatmap</button>
+                <button type="button" class="layer-btn" id="btnToggleMapStyle"><i class="fa-solid fa-layer-group"></i> Satellite</button>
+            </div>
+
+            <!-- Central Tracking Layout Matrix -->
+            <section class="tracking-workspace">
+                
+                <!-- Left: Vehicle Sidebar Registry -->
+                <div class="card vehicle-sidebar">
+                    <div class="tab-header">
+                        <div class="tab active" id="tabAll" data-filter="all">All Vehicles <br><strong id="tabAllCount">0</strong></div>
+                        <div class="tab" id="tabActive" data-filter="online">Active <br><strong id="tabActiveCount">0</strong></div>
+                    </div>
+                    <div class="filter-search">
+                        <input type="text" id="vehicleSearchInput" placeholder="Search vehicles...">
+                        <button class="filter-btn" id="refreshNowBtn" title="Refresh Now"><i class="fa-solid fa-rotate"></i></button>
+                    </div>
+                    <ul class="vehicle-list" id="vehicleList">
+                        <li class="active-item">
+                            <div class="v-info">
+                                <h4>Waiting for telemetry...</h4>
+                                <p>Start Teltonika server &amp; device/simulator</p>
+                            </div>
+                        </li>
+                    </ul>
+                    <div class="pagination">
+                        <span id="paginationInfo">0 vehicles • Polling every 15s</span>
+                        <div class="page-arrows">
+                            <span id="lastSyncBadge" style="font-size: 11px; color: var(--text-secondary);">--:--:--</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Center: Primary Geographical Viewport -->
+                <div class="card live-map-container" style="padding: 0;">
+                    <div id="liveMap" style="width: 100%; height: 100%; min-height: 460px; z-index: 1;"></div>
+                    <div class="map-controls-left" style="z-index: 500;">
+                        <button id="mapZoomInBtn" title="Zoom In"><i class="fa-solid fa-plus"></i></button>
+                        <button id="mapZoomOutBtn" title="Zoom Out"><i class="fa-solid fa-minus"></i></button>
+                        <button id="mapFitAllBtn" title="Fit All Vehicles"><i class="fa-solid fa-crosshairs"></i></button>
+                    </div>
+                </div>
+
+                <!-- Right: Targeted Vehicle Telemetry Inspector -->
+                <div class="card vehicle-inspector">
+                    <div class="inspector-header">
+                        <div class="inspector-title">
+                            <div class="v-icon offline" id="inspIcon"><i class="fa-solid fa-car"></i></div>
+                            <div>
+                                <h3 id="inspPlate">No Vehicle Selected</h3>
+                                <p id="inspLastUpdated">Last updated: --</p>
+                            </div>
+                        </div>
+                        <span class="badge-status-online" id="inspOnlineBadge" style="background: rgba(220,53,69,0.15); color: var(--accent-red);">Offline</span>
+                    </div>
+                    
+                    <div class="inspector-tabs" id="inspectorTabs">
+                        <span class="active" data-tab="overview" style="cursor:pointer;">Overview</span>
+                        <span data-tab="history" style="cursor:pointer;">History</span>
+                        <span data-tab="driver" style="cursor:pointer;">Driver</span>
+                        <span data-tab="alerts" style="cursor:pointer;">Alerts</span>
+                    </div>
+
+                    <div class="telemetry-data" id="inspTabOverview">
+                        <div class="data-row"><i class="fa-solid fa-location-dot"></i> <div><small>Live Location</small><p id="inspLocation">--</p></div></div>
+                        <div class="data-row"><i class="fa-solid fa-gauge-high"></i> <div><small>Speed</small><p id="inspSpeed">0 km/h</p></div></div>
+                        <div class="data-row"><i class="fa-solid fa-compass"></i> <div><small>Heading</small><p id="inspHeading">--</p></div></div>
+                        <div class="data-row"><i class="fa-solid fa-key"></i> <div><small>Engine Status</small><p id="inspEngine" class="text-red">OFF</p></div></div>
+                        <div class="data-row"><i class="fa-solid fa-battery-three-quarters"></i> <div><small>Battery</small><p id="inspBattery">--</p></div></div>
+                        <div class="data-row"><i class="fa-solid fa-gas-pump"></i> <div><small>Fuel Level</small><div class="progress-bar"><div class="progress" id="inspFuelBar" style="width: 0%;"></div></div><p id="inspFuelText">--</p></div></div>
+                    </div>
+
+                    <div class="telemetry-data" id="inspTabHistory" style="display:none; max-height:260px; overflow-y:auto;">
+                        <p style="color:var(--text-secondary); font-size:12px;">Select a vehicle to view GPS history.</p>
+                    </div>
+
+                    <div class="telemetry-data" id="inspTabDriver" style="display:none;">
+                        <div class="data-row"><i class="fa-solid fa-user"></i> <div><small>Assigned Driver</small><p id="inspDriverName">--</p></div></div>
+                        <div class="data-row"><i class="fa-solid fa-microchip"></i> <div><small>Tracker IMEI</small><p id="inspImei">--</p></div></div>
+                        <div class="data-row"><i class="fa-solid fa-satellite"></i> <div><small>Satellites</small><p id="inspSatellites">--</p></div></div>
+                    </div>
+
+                    <div class="telemetry-data" id="inspTabAlerts" style="display:none; max-height:260px; overflow-y:auto;">
+                        <p style="color:var(--text-secondary); font-size:12px;">No alerts for this vehicle.</p>
+                    </div>
+
+                    <div class="inspector-actions">
+                        <button class="btn-command" id="inspCenterMapBtn"><i class="fa-solid fa-crosshairs"></i> Center Map</button>
+                        <button class="btn-streetview" id="inspOpenMapsBtn"><i class="fa-solid fa-map-location-dot"></i> Google Maps</button>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- Bottom Analytics Dashboard Segment -->
+            <section class="bottom-analytics">
+                <div class="card">
+                    <h3>Speed Overview</h3>
+                    <div class="donut-chart-box">
+                        <div class="donut-ring speed-donut"></div>
+                        <ul class="chart-legend-list">
+                            <li><span class="legend-color speed-low"></span> <span id="speedLowLabel">0 - 40 km/h (0%)</span></li>
+                            <li><span class="legend-color speed-mid"></span> <span id="speedMidLabel">41 - 80 km/h (0%)</span></li>
+                            <li><span class="legend-color speed-high"></span> <span id="speedHighLabel">81+ km/h (0%)</span></li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <h3>Fleet Status</h3>
+                    <div class="gauge-chart-box">
+                        <div class="semi-circle-gauge"><h2 id="fleetActiveCount">0</h2><p>Active Vehicles</p></div>
+                        <div class="gauge-footer-stats">
+                            <div><small>Total</small><strong id="fleetTotalCount">0</strong></div>
+                            <div><small>Inactive</small><strong id="fleetInactiveCount">0</strong></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>Recent Alerts</h3>
+                    <ul class="clean-alert-list" id="recentAlertsList">
+                        <li><i class="fa-solid fa-circle-check text-green"></i> <div><strong>No Active Alerts</strong><p>All vehicles operating normally</p></div><span class="time">--</span></li>
+                    </ul>
+                </div>
+
+                <div class="card">
+                    <h3>Live Activity</h3>
+                    <table class="activity-table">
+                        <tbody id="liveActivityBody">
+                            <tr><td colspan="4" style="color: var(--text-secondary);">Waiting for incoming FMB920 packets...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+    (function () {
+        const POLL_INTERVAL_MS = 15000;
+        const streetLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri',
+            maxZoom: 19
+        });
+        const satImagery = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri',
+            maxZoom: 19
+        });
+        const satLabels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+            maxZoom: 19
+        });
+        const satelliteHybrid = L.layerGroup([satImagery, satLabels]);
+
+        const map = L.map('liveMap', { zoomControl: false, layers: [streetLayer] }).setView([5.7414, 0.0382], 13);
+        L.control.layers({ 'Street Map': streetLayer, 'Satellite': satelliteHybrid }, null, { position: 'topright' }).addTo(map);
+
+        map.on('baselayerchange', function (e) {
+            const el = document.getElementById('liveMap');
+            if (e.name === 'Satellite') el.classList.add('satellite-active');
+            else el.classList.remove('satellite-active');
+        });
+
+        const markers = {};
+        let trailLayer = L.polyline([], { color: '#2F6BF2', weight: 3, opacity: 0.85 }).addTo(map);
+        let selectedVehicleId = null;
+        let currentFilter = 'all';
+        let latestVehicles = [];
+
+        function makeVehicleIcon(v) {
+            const color = v.is_online ? '#20C997' : '#EF4444';
+            const selectedBorder = v.id === selectedVehicleId ? '2px solid #FFFFFF' : `1px solid ${color}`;
+            return L.divIcon({
+                className: 'custom-vehicle-marker',
+                html: `<div style="position:relative; display:flex; flex-direction:column; align-items:center; transform:translate(-50%, -50%);">
+                    <div style="background:rgba(15,23,42,0.92); color:#fff; padding:4px 9px; border-radius:999px; font-size:11px; font-weight:700; white-space:nowrap; border:${selectedBorder}; margin-bottom:5px; box-shadow:0 2px 8px rgba(0,0,0,0.45);">
+                        ${v.plate_number} &bull; ${Math.round(v.speed)} km/h
+                    </div>
+                    <div style="position:relative; width:32px; height:32px; display:flex; align-items:center; justify-content:center;">
+                        ${v.is_online ? `<span style="position:absolute; inset:0; border-radius:50%; background:${color}; animation:t25Pulse 1.8s infinite;"></span>` : ''}
+                        <span style="width:26px; height:26px; border-radius:50%; background:${color}; border:2px solid #fff; box-shadow:0 2px 8px rgba(0,0,0,0.6); display:flex; align-items:center; justify-content:center;">
+                            <i class="fa-solid fa-car" style="font-size:12px; color:#fff;"></i>
+                        </span>
+                    </div>
+                </div>`,
+                iconSize: [0, 0],
+                iconAnchor: [0, 0]
+            });
+        }
+
+        function updateInspector(v) {
+            if (!v) return;
+            document.getElementById('inspPlate').textContent = v.plate_number;
+            document.getElementById('inspLastUpdated').textContent = `Last updated: ${v.last_seen_ago}`;
+
+            const iconEl = document.getElementById('inspIcon');
+            iconEl.className = `v-icon ${v.is_online ? 'online' : 'offline'}`;
+
+            const badge = document.getElementById('inspOnlineBadge');
+            if (v.is_online) {
+                badge.textContent = 'Online';
+                badge.style.background = 'rgba(32, 201, 151, 0.15)';
+                badge.style.color = 'var(--accent-green)';
+            } else {
+                badge.textContent = 'Offline';
+                badge.style.background = 'rgba(220, 53, 69, 0.15)';
+                badge.style.color = 'var(--accent-red)';
+            }
+
+            document.getElementById('inspLocation').textContent = v.location_name || '--';
+            document.getElementById('inspSpeed').textContent = `${v.speed} km/h`;
+            document.getElementById('inspHeading').textContent = v.heading_label || '--';
+
+            const eng = document.getElementById('inspEngine');
+            eng.textContent = v.ignition ? 'ON' : 'OFF';
+            eng.className = v.ignition ? 'text-green' : 'text-red';
+
+            document.getElementById('inspBattery').textContent = v.battery_voltage ? `${v.battery_voltage} V` : '--';
+            const fuel = v.fuel_level !== null && v.fuel_level !== undefined ? v.fuel_level : 0;
+            document.getElementById('inspFuelBar').style.width = `${fuel}%`;
+            document.getElementById('inspFuelText').textContent = v.fuel_level !== null && v.fuel_level !== undefined ? `${fuel}%` : 'N/A';
+
+            document.getElementById('inspDriverName').textContent = v.driver || 'Unassigned';
+            document.getElementById('inspImei').textContent = v.imei || '--';
+            document.getElementById('inspSatellites').textContent = v.satellites ?? '--';
+        }
+
+        async function loadInspectorExtras(vehicle) {
+            if (!vehicle) return;
+            try {
+                const [histRes, alRes] = await Promise.all([
+                    fetch(`/api/vehicles/${vehicle.id}/history/`),
+                    fetch('/api/alerts/')
+                ]);
+                if (histRes.ok) {
+                    const hData = await histRes.json();
+                    const pts = (hData.points || []).slice(-10).reverse();
+                    document.getElementById('inspTabHistory').innerHTML = pts.length
+                        ? pts.map(p => `<div class="data-row"><i class="fa-solid fa-clock"></i><div><small>${new Date(p.timestamp).toLocaleTimeString()}</small><p>${p.speed} km/h &bull; ${p.latitude.toFixed(4)}, ${p.longitude.toFixed(4)}</p></div></div>`).join('')
+                        : '<p style="color:var(--text-secondary); font-size:12px;">No GPS history points yet.</p>';
+                }
+                if (alRes.ok) {
+                    const aData = await alRes.json();
+                    const vAlerts = (aData.alerts || []).filter(a => a.plate_number === vehicle.plate_number).slice(0, 8);
+                    document.getElementById('inspTabAlerts').innerHTML = vAlerts.length
+                        ? vAlerts.map(a => `<div class="data-row"><i class="fa-solid fa-triangle-exclamation text-red"></i><div><small>${a.title} &bull; ${a.time_ago}</small><p>${a.message}</p></div></div>`).join('')
+                        : '<p style="color:var(--accent-green); font-size:12px;">No alerts for this vehicle.</p>';
+                }
+            } catch (_) {}
+        }
+
+        document.querySelectorAll('#inspectorTabs span[data-tab]').forEach(tab => {
+            tab.addEventListener('click', function () {
+                document.querySelectorAll('#inspectorTabs span[data-tab]').forEach(t => t.classList.remove('active'));
+                this.classList.add('active');
+                const target = this.dataset.tab;
+                ['overview', 'history', 'driver', 'alerts'].forEach(name => {
+                    const panel = document.getElementById(`inspTab${name.charAt(0).toUpperCase() + name.slice(1)}`);
+                    if (panel) panel.style.display = name === target ? 'block' : 'none';
+                });
+                const current = latestVehicles.find(item => item.id === selectedVehicleId);
+                if (current && (target === 'history' || target === 'alerts')) {
+                    loadInspectorExtras(current);
+                }
+            });
+        });
+
+        async function loadVehicleTrail(vehicleId) {
+            try {
+                const res = await fetch(`/api/vehicles/${vehicleId}/history/`);
+                if (!res.ok) return;
+                const data = await res.json();
+                const latlngs = data.points.map(p => [p.latitude, p.longitude]);
+                trailLayer.setLatLngs(latlngs);
+            } catch (err) {
+                console.error('Failed to load trail:', err);
+            }
+        }
+
+        function selectVehicle(vehicleId, panTo = true) {
+            selectedVehicleId = vehicleId;
+            const v = latestVehicles.find(item => item.id === vehicleId);
+            if (!v) return;
+            updateInspector(v);
+            renderSidebar();
+            loadVehicleTrail(vehicleId);
+            if (panTo && v.latitude !== null && v.longitude !== null) {
+                map.panTo([v.latitude, v.longitude]);
+            }
+            Object.entries(markers).forEach(([id, marker]) => {
+                const item = latestVehicles.find(x => x.id === Number(id));
+                if (item) marker.setIcon(makeVehicleIcon(item));
+            });
+        }
+
+        function renderSidebar() {
+            const query = (document.getElementById('vehicleSearchInput').value || '').toLowerCase().trim();
+            const filtered = latestVehicles.filter(v => {
+                if (currentFilter === 'online' && !v.is_online) return false;
+                if (query && !v.plate_number.toLowerCase().includes(query) && !(v.location_name || '').toLowerCase().includes(query)) {
+                    return false;
+                }
+                return true;
+            });
+
+            const listEl = document.getElementById('vehicleList');
+            if (filtered.length === 0) {
+                listEl.innerHTML = `<li style="justify-content:center; color:var(--text-secondary);">No matching vehicles</li>`;
+                return;
+            }
+
+            listEl.innerHTML = filtered.map(v => `
+                <li class="${v.id === selectedVehicleId ? 'active-item' : ''}" data-id="${v.id}" style="cursor:pointer;">
+                    <div class="v-icon ${v.is_online ? 'online' : 'offline'}"><i class="fa-solid fa-car"></i></div>
+                    <div class="v-info">
+                        <h4>${v.plate_number}</h4>
+                        <p><i class="fa-solid fa-location-dot"></i> ${v.location_name}</p>
+                    </div>
+                    <div class="v-status ${v.is_online ? 'text-green' : 'text-red'}">
+                        ${Math.round(v.speed)} km/h <span class="status-indicator ${v.is_online ? 'online-dot' : 'offline-dot'}"></span>
+                    </div>
+                </li>
+            `).join('');
+
+            listEl.querySelectorAll('li[data-id]').forEach(li => {
+                li.addEventListener('click', () => selectVehicle(Number(li.dataset.id), true));
+            });
+        }
+
+        function updateMapMarkers(vehicles) {
+            vehicles.forEach(v => {
+                if (v.latitude === null || v.longitude === null) return;
+                const pos = [v.latitude, v.longitude];
+                if (markers[v.id]) {
+                    markers[v.id].setLatLng(pos);
+                    markers[v.id].setIcon(makeVehicleIcon(v));
+                } else {
+                    const m = L.marker(pos, { icon: makeVehicleIcon(v) }).addTo(map);
+                    m.on('click', () => selectVehicle(v.id, true));
+                    markers[v.id] = m;
+                }
+            });
+        }
+
+        function updateAnalytics(data) {
+            const s = data.summary;
+            document.getElementById('tabAllCount').textContent = s.total;
+            document.getElementById('tabActiveCount').textContent = s.online;
+            document.getElementById('fleetActiveCount').textContent = s.online;
+            document.getElementById('fleetTotalCount').textContent = s.total;
+            document.getElementById('fleetInactiveCount').textContent = s.offline;
+            document.getElementById('paginationInfo').textContent = `${s.total} vehicle(s) • Polling every 15s`;
+            document.getElementById('lastSyncBadge').textContent = new Date().toLocaleTimeString();
+
+            const pct = (n) => s.total > 0 ? ((n / s.total) * 100).toFixed(1) : '0.0';
+            document.getElementById('speedLowLabel').textContent = `0 - 40 km/h (${pct(s.speed_low)}%)`;
+            document.getElementById('speedMidLabel').textContent = `41 - 80 km/h (${pct(s.speed_mid)}%)`;
+            document.getElementById('speedHighLabel').textContent = `81+ km/h (${pct(s.speed_high)}%)`;
+
+            const alertsEl = document.getElementById('recentAlertsList');
+            if (data.alerts.length === 0) {
+                alertsEl.innerHTML = `<li><i class="fa-solid fa-circle-check text-green"></i> <div><strong>No Active Alerts</strong><p>All vehicles operating normally</p></div><span class="time">--</span></li>`;
+            } else {
+                alertsEl.innerHTML = data.alerts.slice(0, 4).map(a => `
+                    <li>
+                        <i class="fa-solid fa-triangle-exclamation text-red"></i>
+                        <div><strong>${a.title}</strong><p>${a.message}</p></div>
+                        <span class="time">${a.time_ago}</span>
+                    </li>
+                `).join('');
+            }
+
+            const actBody = document.getElementById('liveActivityBody');
+            if (data.activity.length === 0) {
+                actBody.innerHTML = `<tr><td colspan="4" style="color: var(--text-secondary);">Waiting for incoming FMB920 packets...</td></tr>`;
+            } else {
+                actBody.innerHTML = data.activity.slice(0, 5).map(row => `
+                    <tr>
+                        <td>${row.time_ago}</td>
+                        <td><span class="indicator-dot ${row.ignition ? 'green' : 'red'}"></span> ${row.plate_number}</td>
+                        <td>${row.speed} km/h</td>
+                        <td>${row.coords}</td>
+                    </tr>
+                `).join('');
+            }
+        }
+
+        async function fetchLiveTelemetry() {
+            try {
+                const res = await fetch('/api/live-vehicles/');
+                if (!res.ok) return;
+                const data = await res.json();
+                latestVehicles = data.vehicles || [];
+
+                if (selectedVehicleId === null && latestVehicles.length > 0) {
+                    selectedVehicleId = latestVehicles[0].id;
+                    const firstWithFix = latestVehicles.find(v => v.latitude !== null && v.longitude !== null);
+                    if (firstWithFix) {
+                        map.setView([firstWithFix.latitude, firstWithFix.longitude], 13);
+                    }
+                }
+
+                updateMapMarkers(latestVehicles);
+                renderSidebar();
+                updateAnalytics(data);
+
+                const current = latestVehicles.find(v => v.id === selectedVehicleId);
+                if (current) {
+                    updateInspector(current);
+                    loadVehicleTrail(current.id);
+                }
+            } catch (err) {
+                console.error('Error fetching live telemetry:', err);
+            }
+        }
+
+        document.getElementById('tabAll').addEventListener('click', function () {
+            currentFilter = 'all';
+            this.classList.add('active');
+            document.getElementById('tabActive').classList.remove('active');
+            renderSidebar();
+        });
+        document.getElementById('tabActive').addEventListener('click', function () {
+            currentFilter = 'online';
+            this.classList.add('active');
+            document.getElementById('tabAll').classList.remove('active');
+            renderSidebar();
+        });
+        document.getElementById('vehicleSearchInput').addEventListener('input', renderSidebar);
+        document.getElementById('refreshNowBtn').addEventListener('click', fetchLiveTelemetry);
+        document.getElementById('mapZoomInBtn').addEventListener('click', () => map.zoomIn());
+        document.getElementById('mapZoomOutBtn').addEventListener('click', () => map.zoomOut());
+        document.getElementById('mapFitAllBtn').addEventListener('click', () => {
+            const coords = latestVehicles.filter(v => v.latitude !== null && v.longitude !== null).map(v => [v.latitude, v.longitude]);
+            if (coords.length > 0) map.fitBounds(coords, { padding: [40, 40] });
+        });
+        document.getElementById('inspCenterMapBtn').addEventListener('click', () => {
+            const v = latestVehicles.find(item => item.id === selectedVehicleId);
+            if (v && v.latitude !== null && v.longitude !== null) map.setView([v.latitude, v.longitude], 15);
+        });
+        document.getElementById('inspOpenMapsBtn').addEventListener('click', () => {
+            const v = latestVehicles.find(item => item.id === selectedVehicleId);
+            if (v && v.latitude !== null && v.longitude !== null) {
+                window.open(`https://www.google.com/maps?q=${v.latitude},${v.longitude}`, '_blank');
+            }
+        });
+
+        fetchLiveTelemetry();
+        setInterval(fetchLiveTelemetry, POLL_INTERVAL_MS);
+
+        // Wire toolbar layer buttons
+        const geofenceOverlay = L.layerGroup();
+        let geofencesVisible = false;
+        document.getElementById('btnToggleGeofences').addEventListener('click', async function () {
+            geofencesVisible = !geofencesVisible;
+            this.style.borderColor = geofencesVisible ? '#20C997' : '';
+            this.style.color = geofencesVisible ? '#20C997' : '';
+            if (!geofencesVisible) {
+                map.removeLayer(geofenceOverlay);
+                return;
+            }
+            geofenceOverlay.clearLayers();
+            const res = await fetch('/api/geofences/');
+            if (res.ok) {
+                const data = await res.json();
+                (data.geofences || []).forEach(g => {
+                    L.circle([g.latitude, g.longitude], { radius: g.radius_meters, color: '#20C997', fillOpacity: 0.15 })
+                        .addTo(geofenceOverlay)
+                        .bindPopup(`<strong>${g.name}</strong> (${g.radius_meters}m)`);
+                });
+            }
+            geofenceOverlay.addTo(map);
+        });
+
+        const trafficOverlay = L.tileLayer('https://mt1.google.com/vt/lyrs=h,traffic&x={x}&y={y}&z={z}', { maxZoom: 19, opacity: 0.85 });
+        let trafficVisible = false;
+        document.getElementById('btnToggleTraffic').addEventListener('click', function () {
+            trafficVisible = !trafficVisible;
+            this.style.borderColor = trafficVisible ? '#2F6BF2' : '';
+            this.style.color = trafficVisible ? '#2F6BF2' : '';
+            if (trafficVisible) trafficOverlay.addTo(map);
+            else map.removeLayer(trafficOverlay);
+        });
+
+        const heatOverlay = L.layerGroup();
+        let heatVisible = false;
+        document.getElementById('btnToggleHeatmap').addEventListener('click', async function () {
+            heatVisible = !heatVisible;
+            this.style.borderColor = heatVisible ? '#FD7E14' : '';
+            this.style.color = heatVisible ? '#FD7E14' : '';
+            if (!heatVisible) {
+                map.removeLayer(heatOverlay);
+                return;
+            }
+            heatOverlay.clearLayers();
+            if (selectedVehicleId) {
+                const res = await fetch(`/api/vehicles/${selectedVehicleId}/history/`);
+                if (res.ok) {
+                    const data = await res.json();
+                    (data.points || []).forEach(p => {
+                        L.circleMarker([p.latitude, p.longitude], {
+                            radius: 10, color: '#FD7E14', fillColor: '#FD7E14', fillOpacity: 0.25, weight: 0
+                        }).addTo(heatOverlay);
+                    });
+                }
+            }
+            heatOverlay.addTo(map);
+        });
+
+        let isSatellite = false;
+        document.getElementById('btnToggleMapStyle').addEventListener('click', function () {
+            isSatellite = !isSatellite;
+            if (isSatellite) {
+                map.removeLayer(streetLayer);
+                satelliteHybrid.addTo(map);
+                document.getElementById('liveMap').classList.add('satellite-active');
+                this.innerHTML = '<i class="fa-solid fa-map"></i> Street Map';
+            } else {
+                map.removeLayer(satelliteHybrid);
+                streetLayer.addTo(map);
+                document.getElementById('liveMap').classList.remove('satellite-active');
+                this.innerHTML = '<i class="fa-solid fa-layer-group"></i> Satellite';
+            }
+        });
+    })();
+    </script>
+    {% include 'gpsAd/_mobile_nav.html' %}
+</body>
+</html>

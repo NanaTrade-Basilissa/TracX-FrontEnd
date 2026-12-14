@@ -1,0 +1,391 @@
+"""
+Shared telemetry ingestion service and background Teltonika TCP server launcher.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import socket
+import struct
+import sys
+import threading
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta, timezone as dt_timezone
+
+from django.db import close_old_connections
+from django.utils import timezone
+
+from gpsapp.models import Alert, MaintenanceRecord, TelemetryRecord, Vehicle
+from gpsapp.teltonika import AVLRecord, parse_avl_packet, parse_imei_packet
+
+logger = logging.getLogger(__name__)
+
+_listener_started = False
+_listener_lock = threading.Lock()
+
+
+def save_avl_records(vehicle: Vehicle, records: list[AVLRecord]) -> int:
+    """Persist decoded AVL records, update cached vehicle telemetry, and emit alerts."""
+    if not records:
+        return 0
+
+    latest = max(records, key=lambda r: r.timestamp)
+    to_create = [
+        TelemetryRecord(
+            vehicle=vehicle,
+            timestamp=rec.timestamp,
+            latitude=rec.latitude,
+            longitude=rec.longitude,
+            altitude=rec.altitude,
+            angle=rec.angle,
+            satellites=rec.satellites,
+            speed=rec.speed,
+            ignition=rec.ignition,
+            battery_voltage=rec.battery_voltage,
+            external_voltage=rec.external_voltage,
+            priority=rec.priority,
+            io_data=rec.io_data,
+        )
+        for rec in records
+    ]
+    TelemetryRecord.objects.bulk_create(to_create)
+
+    vehicle.last_latitude = latest.latitude
+    vehicle.last_longitude = latest.longitude
+    vehicle.last_speed = latest.speed
+    vehicle.last_angle = latest.angle
+    vehicle.last_satellites = latest.satellites
+    vehicle.ignition = latest.ignition
+    if latest.battery_voltage is not None:
+        vehicle.battery_voltage = latest.battery_voltage
+    if latest.external_voltage is not None:
+        vehicle.external_voltage = latest.external_voltage
+    vehicle.last_seen = timezone.now()
+    if not vehicle.last_location_name:
+        vehicle.last_location_name = f"{latest.latitude:.5f}, {latest.longitude:.5f}"
+    vehicle.save(
+        update_fields=[
+            'last_latitude',
+            'last_longitude',
+            'last_speed',
+            'last_angle',
+            'last_satellites',
+            'ignition',
+            'battery_voltage',
+            'external_voltage',
+            'last_seen',
+            'last_location_name',
+        ]
+    )
+
+    if latest.speed > 80:
+        recent_overspeed = Alert.objects.filter(
+            vehicle=vehicle,
+            alert_type='overspeed',
+            created_at__gte=timezone.now() - timedelta(minutes=2),
+        ).exists()
+        if not recent_overspeed:
+            Alert.objects.create(
+                vehicle=vehicle,
+                alert_type='overspeed',
+                message=f"{vehicle.plate_number} exceeded 80 km/h ({latest.speed} km/h)",
+                latitude=latest.latitude,
+                longitude=latest.longitude,
+            )
+
+    return len(records)
+
+
+def _recv_exact(conn: socket.socket, n: int) -> bytes:
+    buf = bytearray()
+    while len(buf) < n:
+        chunk = conn.recv(n - len(buf))
+        if not chunk:
+            raise ConnectionResetError("Client closed connection")
+        buf.extend(chunk)
+    return bytes(buf)
+
+
+def handle_teltonika_client(
+    conn: socket.socket,
+    addr: tuple[str, int],
+    auto_register: bool = True,
+    stdout=None,
+) -> None:
+    """Handle one Teltonika FMB920 TCP session (IMEI handshake + Codec 8/8E loop)."""
+    out = stdout or sys.stdout
+    close_old_connections()
+    conn.settimeout(120)
+    imei = "unknown"
+    try:
+        header = _recv_exact(conn, 2)
+        imei_len = struct.unpack('>H', header)[0]
+        if imei_len == 0 or imei_len > 32:
+            conn.sendall(b'\x00')
+            return
+        imei_bytes = _recv_exact(conn, imei_len)
+        imei = parse_imei_packet(header + imei_bytes)
+
+        vehicle = Vehicle.objects.filter(imei=imei, is_active=True).first()
+        if vehicle is None and auto_register:
+            vehicle = Vehicle.objects.create(
+                imei=imei,
+                plate_number=f"FMB-{imei[-6:]}",
+                name="Teltonika FMB920",
+            )
+            out.write(f"[AUTO-REGISTERED] {vehicle.plate_number} (IMEI: {imei})\n")
+
+        if vehicle is None:
+            out.write(f"[REJECTED] Unknown or inactive IMEI {imei} from {addr}\n")
+            conn.sendall(b'\x00')
+            return
+
+        conn.sendall(b'\x01')
+        out.write(f"[CONNECTED] {vehicle.plate_number} (IMEI: {imei}) from {addr}\n")
+
+        while True:
+            preamble_and_len = _recv_exact(conn, 8)
+            _preamble, data_len = struct.unpack('>II', preamble_and_len)
+            if data_len > 65535:
+                raise ValueError(f"Packet too large: {data_len}")
+            body_and_crc = _recv_exact(conn, data_len + 4)
+            records = parse_avl_packet(preamble_and_len + body_and_crc)
+            saved = save_avl_records(vehicle, records)
+            conn.sendall(struct.pack('>I', saved))
+            out.write(
+                f"[DATA] {vehicle.plate_number}: saved {saved} record(s) "
+                f"(speed={records[-1].speed} km/h, lat={records[-1].latitude:.5f}, lon={records[-1].longitude:.5f})\n"
+            )
+    except (ConnectionResetError, TimeoutError, EOFError):
+        out.write(f"[DISCONNECTED] IMEI {imei} ({addr})\n")
+    except Exception as exc:
+        out.write(f"[ERROR] IMEI {imei} ({addr}): {exc}\n")
+    finally:
+        close_old_connections()
+        conn.close()
+
+
+def start_teltonika_listener_background(host: str = '0.0.0.0', port: int = 5027, auto_register: bool = True) -> bool:
+    """Start the Teltonika TCP server in a daemon thread once per process."""
+    global _listener_started
+    with _listener_lock:
+        if _listener_started:
+            return False
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            srv.bind((host, port))
+        except OSError as exc:
+            logger.warning("Could not bind Teltonika TCP port %s:%s (%s)", host, port, exc)
+            srv.close()
+            return False
+        srv.listen(64)
+        _listener_started = True
+
+        def _accept_loop():
+            print(f"[Teltonika TCP] Listening directly on {host}:{port} (auto_register={auto_register})")
+            while True:
+                try:
+                    conn, addr = srv.accept()
+                    t = threading.Thread(
+                        target=handle_teltonika_client,
+                        args=(conn, addr, auto_register),
+                        daemon=True,
+                    )
+                    t.start()
+                except Exception as exc:
+                    logger.error("Teltonika accept loop error: %s", exc)
+                    break
+
+        threading.Thread(target=_accept_loop, daemon=True).start()
+        return True
+
+
+def _parse_iso_dt(value: str | None) -> datetime:
+    if not value:
+        return timezone.now()
+    try:
+        dt = datetime.fromisoformat(value.replace('Z', '+00:00'))
+        return dt if dt.tzinfo else dt.replace(tzinfo=dt_timezone.utc)
+    except ValueError:
+        return timezone.now()
+
+
+DEFAULT_OWN_SERVER_URL = 'https://nanatrade-tracx-production.up.railway.app'
+
+
+def _own_server_url() -> str:
+    return os.environ.get('OWN_SERVER_URL', DEFAULT_OWN_SERVER_URL).rstrip('/')
+
+
+def _own_server_headers() -> dict[str, str]:
+    headers = {'Content-Type': 'application/json'}
+    api_key = os.environ.get('OWN_SERVER_API_KEY', '').strip()
+    if api_key:
+        headers['x-api-key'] = api_key
+    return headers
+
+
+def register_device_on_own_server(imei: str, name: str) -> None:
+    """Register a vehicle's IMEI on the Node.js own_server REST API."""
+    base_url = _own_server_url()
+    payload = json.dumps({'id': imei, 'name': name, 'type': 'teltonika'}).encode('utf-8')
+    req = urllib.request.Request(
+        f"{base_url}/api/devices",
+        data=payload,
+        headers=_own_server_headers(),
+        method='POST',
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=4):
+            pass
+    except Exception as exc:
+        logger.debug("Could not register device %s on own_server: %s", imei, exc)
+
+
+def sync_from_own_server() -> int:
+    """
+    Pull live device telemetry from own_server (/api/devices)
+    and update matching registered Vehicles in Django.
+    """
+    base_url = _own_server_url()
+    req = urllib.request.Request(f"{base_url}/api/devices", headers=_own_server_headers(), method='GET')
+    try:
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            data = json.loads(resp.read().decode('utf-8'))
+    except Exception as exc:
+        logger.debug("own_server sync skipped: %s", exc)
+        return 0
+
+    synced = 0
+    for dev in data.get('devices', []):
+        imei = str(dev.get('id', '')).strip()
+        if not imei:
+            continue
+        vehicle = Vehicle.objects.filter(imei=imei, is_active=True).first()
+        if vehicle is None:
+            continue
+
+        loc = dev.get('lastLocation') or {}
+        tel = dev.get('telemetry') or {}
+        lat = loc.get('lat')
+        lng = loc.get('lng')
+
+        updated_at = _parse_iso_dt(dev.get('updatedAt') or loc.get('seenAt'))
+        seen_at = _parse_iso_dt(loc.get('seenAt') or dev.get('updatedAt'))
+
+        if lat is not None and lng is not None:
+            vehicle.last_latitude = float(lat)
+            vehicle.last_longitude = float(lng)
+            vehicle.last_location_name = f"{float(lat):.5f}, {float(lng):.5f}"
+
+        if loc.get('speed') is not None:
+            vehicle.last_speed = float(loc['speed'])
+        if loc.get('heading') is not None:
+            vehicle.last_angle = int(loc['heading'])
+        if tel.get('satellites') is not None:
+            vehicle.last_satellites = int(tel['satellites'])
+        if 'ignition' in tel:
+            vehicle.ignition = bool(tel['ignition'])
+
+        batt_mv = tel.get('batteryVoltageMv')
+        ext_mv = tel.get('externalVoltageMv')
+        if batt_mv is not None:
+            vehicle.battery_voltage = round(float(batt_mv) / 1000.0, 2)
+        if ext_mv is not None:
+            vehicle.external_voltage = round(float(ext_mv) / 1000.0, 2)
+
+        vehicle.last_seen = updated_at if dev.get('status') == 'online' else seen_at
+        vehicle.save(
+            update_fields=[
+                'last_latitude',
+                'last_longitude',
+                'last_location_name',
+                'last_speed',
+                'last_angle',
+                'last_satellites',
+                'ignition',
+                'battery_voltage',
+                'external_voltage',
+                'last_seen',
+            ]
+        )
+
+        if lat is not None and lng is not None:
+            latest_rec = vehicle.telemetry_records.first()
+            if latest_rec is None or latest_rec.timestamp < seen_at:
+                TelemetryRecord.objects.create(
+                    vehicle=vehicle,
+                    timestamp=seen_at,
+                    latitude=float(lat),
+                    longitude=float(lng),
+                    angle=int(loc.get('heading') or 0),
+                    satellites=int(tel.get('satellites') or 0),
+                    speed=float(loc.get('speed') or 0),
+                    ignition=bool(tel.get('ignition', False)),
+                    battery_voltage=vehicle.battery_voltage,
+                    external_voltage=vehicle.external_voltage,
+                    priority=int(tel.get('priority') or 0),
+                    io_data=tel.get('io') or {},
+                )
+
+        synced += 1
+
+    evaluate_fleet_alerts()
+    return synced
+
+
+def evaluate_fleet_alerts() -> int:
+    """
+    Evaluate real low-fuel and maintenance-due/overdue conditions across active vehicles
+    and emit Alert records (throttled while unresolved).
+    """
+    created = 0
+    today = timezone.localdate()
+    soon = today + timedelta(days=3)
+
+    for v in Vehicle.objects.filter(is_active=True):
+        if v.fuel_level is not None and v.fuel_level <= 20:
+            exists = Alert.objects.filter(
+                vehicle=v,
+                alert_type='low_fuel',
+                is_resolved=False,
+            ).exists()
+            if not exists:
+                Alert.objects.create(
+                    vehicle=v,
+                    alert_type='low_fuel',
+                    message=f"{v.plate_number} fuel is low ({v.fuel_level}%)",
+                    latitude=v.last_latitude,
+                    longitude=v.last_longitude,
+                )
+                created += 1
+
+    due_records = MaintenanceRecord.objects.select_related('vehicle').exclude(status='completed')
+    for rec in due_records:
+        is_overdue = rec.status == 'overdue' or (rec.due_date is not None and rec.due_date < today)
+        is_due_soon = rec.due_date is not None and rec.due_date <= soon
+        if is_overdue or is_due_soon:
+            if is_overdue and rec.status != 'overdue':
+                rec.status = 'overdue'
+                rec.save(update_fields=['status'])
+            exists = Alert.objects.filter(
+                vehicle=rec.vehicle,
+                alert_type='maintenance_due',
+                is_resolved=False,
+            ).exists()
+            if not exists:
+                label = "OVERDUE" if is_overdue else f"due {rec.due_date.isoformat()}"
+                Alert.objects.create(
+                    vehicle=rec.vehicle,
+                    alert_type='maintenance_due',
+                    message=f"{rec.vehicle.plate_number}: {rec.service_type} ({label})",
+                    latitude=rec.vehicle.last_latitude,
+                    longitude=rec.vehicle.last_longitude,
+                )
+                created += 1
+
+    return created

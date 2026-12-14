@@ -1,0 +1,109 @@
+<!-- Shared Reusable Edit & Delete Modal -->
+<div id="t25EditModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.72); z-index:9999; align-items:center; justify-content:center; padding:18px;">
+    <div class="modal-content" style="background:#151c2c; border:1px solid #263148; border-radius:14px; width:100%; max-width:460px; padding:24px; color:#fff; box-shadow:0 20px 50px rgba(0,0,0,0.5);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
+            <h3 id="t25EditTitle" style="font-size:17px; display:flex; align-items:center; gap:10px;">
+                <i class="fa-solid fa-pen-to-square" style="color:#2F6BF2;"></i> Edit Item
+            </h3>
+            <button type="button" id="t25EditClose" style="background:none; border:none; color:#8a99ad; font-size:20px; cursor:pointer;">&times;</button>
+        </div>
+
+        <form id="t25EditForm">
+            <div id="t25EditFields"></div>
+            <div id="t25EditError" style="display:none; background:rgba(220,53,69,0.15); color:#ff6b7a; padding:10px 12px; border-radius:8px; font-size:12px; margin-bottom:14px;"></div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:16px; flex-wrap:wrap;">
+                <button type="button" id="t25EditDeleteBtn" style="display:none; padding:9px 14px; border-radius:8px; border:1px solid #ef4444; background:rgba(239,68,68,0.12); color:#ef4444; font-weight:600; cursor:pointer; font-size:13px;">
+                    <i class="fa-solid fa-trash"></i> Delete
+                </button>
+                <div style="display:flex; gap:10px; margin-left:auto;">
+                    <button type="button" id="t25EditCancelBtn" style="padding:9px 16px; border-radius:8px; border:1px solid #263148; background:transparent; color:#8a99ad; cursor:pointer; font-size:13px;">Cancel</button>
+                    <button type="submit" style="padding:9px 18px; border-radius:8px; border:none; background:#2F6BF2; color:#fff; font-weight:600; cursor:pointer; font-size:13px;">Save Changes</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+(function () {
+    const modal = document.getElementById('t25EditModal');
+    const titleEl = document.getElementById('t25EditTitle');
+    const fieldsEl = document.getElementById('t25EditFields');
+    const errEl = document.getElementById('t25EditError');
+    const delBtn = document.getElementById('t25EditDeleteBtn');
+    const form = document.getElementById('t25EditForm');
+    let cfg = null;
+
+    function close() {
+        modal.style.display = 'none';
+        cfg = null;
+    }
+
+    document.getElementById('t25EditClose').addEventListener('click', close);
+    document.getElementById('t25EditCancelBtn').addEventListener('click', close);
+
+    window.openEditModal = function (options) {
+        cfg = options;
+        titleEl.innerHTML = `<i class="fa-solid fa-pen-to-square" style="color:#2F6BF2;"></i> ${options.title || 'Edit'}`;
+        errEl.style.display = 'none';
+
+        fieldsEl.innerHTML = (options.fields || []).map(f => {
+            const val = f.value !== undefined && f.value !== null ? String(f.value).replace(/"/g, '&quot;') : '';
+            if (f.type === 'select') {
+                const opts = (f.options || []).map(o =>
+                    `<option value="${o.value}" ${String(o.value) === String(f.value ?? '') ? 'selected' : ''}>${o.label}</option>`
+                ).join('');
+                return `<div style="margin-bottom:13px;">
+                    <label style="display:block; font-size:12px; color:#8a99ad; margin-bottom:5px;">${f.label}</label>
+                    <select name="${f.name}" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid #263148; background:#0b0e14; color:#fff; font-size:13px;">${opts}</select>
+                </div>`;
+            }
+            return `<div style="margin-bottom:13px;">
+                <label style="display:block; font-size:12px; color:#8a99ad; margin-bottom:5px;">${f.label}</label>
+                <input type="${f.type || 'text'}" step="any" name="${f.name}" value="${val}" ${f.required ? 'required' : ''}
+                    style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid #263148; background:#0b0e14; color:#fff; font-size:13px;">
+            </div>`;
+        }).join('');
+
+        delBtn.style.display = options.deleteUrl ? 'inline-flex' : 'none';
+        modal.style.display = 'flex';
+    };
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!cfg) return;
+        errEl.style.display = 'none';
+        const payload = {};
+        new FormData(form).forEach((v, k) => { payload[k] = v; });
+
+        const res = await fetch(cfg.saveUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            errEl.textContent = data.error || 'Could not save changes.';
+            errEl.style.display = 'block';
+            return;
+        }
+        const cb = cfg.onDone;
+        close();
+        if (typeof cb === 'function') cb();
+    });
+
+    delBtn.addEventListener('click', async () => {
+        if (!cfg || !cfg.deleteUrl) return;
+        const res = await fetch(cfg.deleteUrl, { method: 'POST' });
+        if (!res.ok) {
+            errEl.textContent = 'Could not delete item.';
+            errEl.style.display = 'block';
+            return;
+        }
+        const cb = cfg.onDone;
+        close();
+        if (typeof cb === 'function') cb();
+    });
+})();
+</script>

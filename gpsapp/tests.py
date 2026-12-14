@@ -1,0 +1,265 @@
+import json
+import struct
+from datetime import datetime, timezone as dt_timezone
+
+from django.test import TestCase
+from django.urls import reverse
+
+from gpsapp.models import Account, Alert, Geofence, MaintenanceRecord, TelemetryRecord, Vehicle
+from gpsapp.services import save_avl_records
+from gpsapp.teltonika import AVLRecord, build_codec8_packet, parse_avl_packet, parse_imei_packet
+
+
+class TeltonikaProtocolTests(TestCase):
+    def test_imei_and_codec8_roundtrip(self):
+        imei = "352093081234561"
+        raw_imei = struct.pack('>H', len(imei)) + imei.encode('ascii')
+        self.assertEqual(parse_imei_packet(raw_imei), imei)
+
+        rec = AVLRecord(
+            timestamp=datetime(2026, 12, 7, 12, 0, 0, tzinfo=dt_timezone.utc),
+            priority=1,
+            longitude=-0.1168,
+            latitude=5.6295,
+            altitude=25,
+            angle=45,
+            satellites=11,
+            speed=62,
+            event_io_id=0,
+            io_data={'239': 1, '66': 13200, '67': 4100},
+        )
+        packet = build_codec8_packet([rec])
+        decoded = parse_avl_packet(packet)
+        self.assertEqual(len(decoded), 1)
+        d = decoded[0]
+        self.assertAlmostEqual(d.latitude, 5.6295, places=5)
+        self.assertAlmostEqual(d.longitude, -0.1168, places=5)
+        self.assertEqual(d.speed, 62)
+        self.assertEqual(d.angle, 45)
+        self.assertTrue(d.ignition)
+        self.assertEqual(d.external_voltage, 13.2)
+        self.assertEqual(d.battery_voltage, 4.1)
+
+
+class LiveTrackingAPITests(TestCase):
+    def test_record_ingestion_and_live_api(self):
+        vehicle = Vehicle.objects.create(
+            plate_number="GT-1234-20",
+            name="Toyota Hilux",
+            imei="352093081234561",
+            fuel_level=68,
+        )
+
+        rec = AVLRecord(
+            timestamp=datetime.now(tz=dt_timezone.utc),
+            priority=1,
+            longitude=-0.1168,
+            latitude=5.6295,
+            altitude=30,
+            angle=90,
+            satellites=10,
+            speed=85,  # Should also trigger an overspeed alert (> 80 km/h)
+            event_io_id=0,
+            io_data={'239': 1, '66': 13400, '67': 4100},
+        )
+        decoded = parse_avl_packet(build_codec8_packet([rec]))
+        saved = save_avl_records(vehicle, decoded)
+        self.assertEqual(saved, 1)
+
+        vehicle.refresh_from_db()
+        self.assertTrue(vehicle.is_online)
+        self.assertEqual(vehicle.last_speed, 85.0)
+        self.assertEqual(TelemetryRecord.objects.filter(vehicle=vehicle).count(), 1)
+        self.assertEqual(Alert.objects.filter(vehicle=vehicle, alert_type='overspeed').count(), 1)
+
+        # Check live vehicles JSON API
+        res = self.client.get(reverse('api_live_vehicles'))
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertEqual(data['summary']['total'], 1)
+        self.assertEqual(data['summary']['online'], 1)
+        self.assertEqual(data['summary']['active_trips'], 1)
+        self.assertIn('total_drivers', data['summary'])
+        self.assertEqual(len(data['top_vehicles']), 1)
+        self.assertEqual(data['vehicles'][0]['plate_number'], 'GT-1234-20')
+        self.assertEqual(data['vehicles'][0]['speed'], 85.0)
+
+        # Check history JSON API
+        hist_res = self.client.get(reverse('api_vehicle_history', args=[vehicle.id]))
+        self.assertEqual(hist_res.status_code, 200)
+        self.assertEqual(len(hist_res.json()['points']), 1)
+
+        # Check live tracking page and dashboard render
+        page_res = self.client.get(reverse('liverack'))
+        self.assertEqual(page_res.status_code, 200)
+        dash_res = self.client.get(reverse('dashboard'))
+        self.assertEqual(dash_res.status_code, 200)
+
+    def test_http_telemetry_ingest(self):
+        res = self.client.post(
+            reverse('api_ingest_telemetry'),
+            data=json.dumps({
+                'imei': '352093089999999',
+                'plate_number': 'GT-7777-26',
+                'latitude': 5.61,
+                'longitude': -0.19,
+                'speed': 55,
+                'angle': 120,
+                'ignition': True,
+                'external_voltage': 13.5,
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(res.status_code, 201)
+        body = res.json()
+        self.assertEqual(body['plate_number'], 'GT-7777-26')
+        self.assertTrue(Vehicle.objects.filter(imei='352093089999999').exists())
+
+    def test_create_vehicle_and_test_ping(self):
+        res = self.client.post(
+            reverse('api_create_vehicle'),
+            data=json.dumps({
+                'plate_number': 'GT-2026-26',
+                'name': 'Toyota Land Cruiser',
+                'imei': '352093081234569',
+                'fuel_level': 80,
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(res.status_code, 201)
+        data = res.json()
+        vehicle_id = data['vehicle']['id']
+        self.assertEqual(data['connection_info']['tcp_port'], 5027)
+
+        ping_res = self.client.post(reverse('api_test_vehicle_ping', args=[vehicle_id]))
+        self.assertEqual(ping_res.status_code, 200)
+        v = Vehicle.objects.get(pk=vehicle_id)
+        self.assertTrue(v.is_online)
+        self.assertEqual(v.last_speed, 48.0)
+
+        vehicles_page = self.client.get(reverse('vehicles'))
+        self.assertEqual(vehicles_page.status_code, 200)
+
+    def test_all_sidebar_routes_work(self):
+        ok_routes = [
+            'login', 'dashboard', 'liverack', 'vehicles', 'drivers',
+            'trips', 'geofences', 'alerts', 'reports', 'maintenance',
+            'fuel_monitoring', 'device_management', 'users', 'settings',
+        ]
+        for name in ok_routes:
+            res = self.client.get(reverse(name))
+            self.assertEqual(res.status_code, 200, f"Route '{name}' returned {res.status_code}")
+
+        logout_res = self.client.get(reverse('logout'))
+        self.assertEqual(logout_res.status_code, 302)
+        self.assertEqual(logout_res['Location'], reverse('login'))
+
+    def test_all_real_data_apis(self):
+        v = Vehicle.objects.create(
+            plate_number='FMB-4600898',
+            name='Teltonika FMB920',
+            imei='353742374600898',
+        )
+        for endpoint in ['api_drivers', 'api_trips', 'api_geofences', 'api_alerts', 'api_reports', 'api_maintenance', 'api_devices', 'api_users']:
+            res = self.client.get(reverse(endpoint))
+            self.assertEqual(res.status_code, 200, f"API '{endpoint}' failed with {res.status_code}")
+
+        geo_res = self.client.post(
+            reverse('api_create_geofence'),
+            data=json.dumps({'name': 'Main Yard', 'latitude': 5.7414, 'longitude': 0.0382, 'radius_meters': 500}),
+            content_type='application/json',
+        )
+        self.assertEqual(geo_res.status_code, 201)
+
+        maint_res = self.client.post(
+            reverse('api_create_maintenance'),
+            data=json.dumps({'vehicle_id': v.id, 'service_type': 'Oil Change'}),
+            content_type='application/json',
+        )
+        self.assertEqual(maint_res.status_code, 201)
+
+        user_res = self.client.post(
+            reverse('api_create_user'),
+            data=json.dumps({'username': 'driver_kwame', 'first_name': 'Kwame', 'role': 'driver'}),
+            content_type='application/json',
+        )
+        self.assertEqual(user_res.status_code, 201)
+
+    def test_change_password_api(self):
+        user = Account.objects.create_user(username='admin_test', password='OldPass123', role='admin', status='approved')
+        self.client.force_login(user)
+        res = self.client.post(
+            reverse('api_change_password'),
+            data=json.dumps({
+                'current_password': 'OldPass123',
+                'new_password': 'NewPass456',
+                'confirm_password': 'NewPass456',
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(res.status_code, 200)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password('NewPass456'))
+
+    def test_maintenance_fuel_and_report_alerts(self):
+        v = Vehicle.objects.create(
+            plate_number='FMB-4600898',
+            name='Teltonika FMB920',
+            imei='353742374600898',
+            fuel_level=50,
+        )
+        # 1. Low fuel alert
+        fuel_res = self.client.post(
+            reverse('api_update_fuel', args=[v.id]),
+            data=json.dumps({'fuel_level': 15}),
+            content_type='application/json',
+        )
+        self.assertEqual(fuel_res.status_code, 200)
+        self.assertTrue(Alert.objects.filter(vehicle=v, alert_type='low_fuel').exists())
+
+        # 2. Maintenance due/overdue alert
+        maint_res = self.client.post(
+            reverse('api_create_maintenance'),
+            data=json.dumps({'vehicle_id': v.id, 'service_type': 'Brake Inspection', 'status': 'overdue'}),
+            content_type='application/json',
+        )
+        self.assertEqual(maint_res.status_code, 201)
+        self.assertTrue(Alert.objects.filter(vehicle=v, alert_type='maintenance_due').exists())
+
+        # 3. Report summary alert + CSV export
+        rep_alert_res = self.client.post(reverse('api_generate_report_alert'))
+        self.assertEqual(rep_alert_res.status_code, 201)
+        self.assertTrue(Alert.objects.filter(alert_type='report_summary').exists())
+
+        csv_res = self.client.get(reverse('api_export_reports_csv'))
+        self.assertEqual(csv_res.status_code, 200)
+        self.assertIn('FMB-4600898', csv_res.content.decode('utf-8'))
+
+    def test_edit_and_delete_endpoints(self):
+        v = Vehicle.objects.create(plate_number='GT-1000-26', name='Hilux', imei='353742374600111')
+        u = Account.objects.create_user(username='dee_driver', password='Pass1234', role='driver', status='pending')
+        g = Geofence.objects.create(name='Yard A', latitude=5.74, longitude=0.03, radius_meters=300)
+        m = MaintenanceRecord.objects.create(vehicle=v, service_type='Oil Change', status='scheduled')
+
+        self.assertEqual(self.client.post(reverse('api_update_vehicle', args=[v.id]), data=json.dumps({'plate_number': 'GT-2000-26', 'fuel_level': 90}), content_type='application/json').status_code, 200)
+        v.refresh_from_db()
+        self.assertEqual(v.plate_number, 'GT-2000-26')
+
+        self.assertEqual(self.client.post(reverse('api_update_user', args=[u.id]), data=json.dumps({'status': 'approved', 'phone': '0540000000', 'assigned_vehicle_id': v.id}), content_type='application/json').status_code, 200)
+        u.refresh_from_db()
+        v.refresh_from_db()
+        self.assertEqual(u.status, 'approved')
+        self.assertEqual(v.driver_id, u.id)
+
+        self.assertEqual(self.client.post(reverse('api_update_geofence', args=[g.id]), data=json.dumps({'radius_meters': 750}), content_type='application/json').status_code, 200)
+        g.refresh_from_db()
+        self.assertEqual(g.radius_meters, 750)
+
+        self.assertEqual(self.client.post(reverse('api_update_maintenance', args=[m.id]), data=json.dumps({'status': 'completed'}), content_type='application/json').status_code, 200)
+        m.refresh_from_db()
+        self.assertEqual(m.status, 'completed')
+
+        self.assertEqual(self.client.post(reverse('api_delete_maintenance', args=[m.id])).status_code, 200)
+        self.assertEqual(self.client.post(reverse('api_delete_geofence', args=[g.id])).status_code, 200)
+        self.assertEqual(self.client.post(reverse('api_delete_user', args=[u.id])).status_code, 200)
+        self.assertEqual(self.client.post(reverse('api_delete_vehicle', args=[v.id])).status_code, 200)

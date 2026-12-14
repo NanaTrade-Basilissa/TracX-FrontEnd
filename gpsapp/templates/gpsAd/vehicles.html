@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>T25 Tracker - Vehicles</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- FontAwesome for Vehicles Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<style>
+        /* --- Root Layout Color System Customizations --- */
+    :root {
+        --bg-main: #0B0E14;
+        --bg-card: #121824;
+        --bg-sidebar: #0F131C;
+        --text-primary: #FFFFFF;
+        --text-secondary: #8A94A6;
+        --accent-blue: #2F6BF2;
+        --accent-green: #20C997;
+        --accent-cyan: #17A2B8;
+        --accent-orange: #FD7E14;
+        --accent-red: #DC3545;
+        --accent-purple: #6F42C1;
+        --border-color: #1F2839;
+    }
+
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+        background-color: var(--bg-main);
+        color: var(--text-primary);
+        overflow-x: hidden;
+    }
+
+    .dashboard-container {
+        display: flex;
+        min-height: 100vh;
+    }
+
+    /* --- Sidebar Configuration --- */
+    .sidebar {
+        width: 260px;
+        background-color: var(--bg-sidebar);
+        border-right: 1px solid var(--border-color);
+        display: flex;
+        flex-direction: column;
+        padding: 20px 0;
+    }
+
+    .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 0 25px 25px 25px;
+        border-bottom: 1px solid var(--border-color);
+        color: var(--accent-green);
+    }
+
+    .brand h2 { font-size: 1.2rem; color: var(--text-primary); }
+
+    .nav-links {
+        margin-top: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        flex-grow: 1;
+    }
+
+    .nav-links a, .logout a {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        padding: 12px 25px;
+        color: var(--text-secondary);
+        text-decoration: none;
+        font-size: 0.95rem;
+    }
+
+    .nav-links a:hover, .nav-links a.active {
+        color: var(--text-primary);
+        background-color: #192231;
+    }
+
+    .nav-links a.active {
+        border-left: 4px solid var(--accent-blue);
+        background-color: #1e293b;
+    }
+
+    .logout { border-top: 1px solid var(--border-color); padding-top: 15px; }
+
+    /* --- Content Wrapper Area Layout --- */
+    .main-content {
+        flex-grow: 1;
+        padding: 25px;
+        display: flex;
+        flex-direction: column;
+        gap: 25px;
+        max-width: calc(100vw - 260px);
+    }
+
+    /* --- Card Reusable Element Base rules --- */
+    .card {
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        padding: 20px;
+    }
+
+    .card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 15px;
+    }
+
+    .view-all { font-size: 0.8rem; color: var(--accent-blue); text-decoration: none; }
+    .sub-txt { color: var(--text-secondary); font-size: 0.75rem; }
+
+    /* --- Top Flex Header --- */
+    .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .header-title h1 { font-size: 1.5rem; font-weight: 600; }
+    .header-title p { color: var(--text-secondary); font-size: 0.85rem; }
+
+    .header-controls { display: flex; align-items: center; gap: 15px; }
+
+    .date-picker {
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-color);
+        padding: 8px 12px;
+        border-radius: 6px;
+        font-size: 0.85rem;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .search-bar {
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+        padding: 8px 12px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .search-bar input {
+        background: transparent;
+        border: none;
+        color: white;
+        outline: none;
+        font-size: 0.85rem;
+    }
+
+    .icon-btn { background: transparent; border: 1px solid var(--border-color); width: 35px; height: 35px; border-radius: 6px; color: var(--text-secondary); display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative; }
+    .notification-badge .badge { position: absolute; top: -4px; right: -4px; background-color: var(--accent-red); color: white; font-size: 0.65rem; padding: 2px 5px; border-radius: 50%; }
+
+    .profile { display: flex; align-items: center; gap: 10px; border-left: 1px solid var(--border-color); padding-left: 15px; }
+    .profile img { border-radius: 50%; }
+    .profile-info { display: flex; flex-direction: column; }
+    .profile-info .name { font-weight: 600; font-size: 0.85rem; }
+    .profile-info .role { font-size: 0.75rem; color: var(--text-secondary); }
+
+    /* --- Expanded Summary Counter Row (5 Column Layout) --- */
+    .metrics-row {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 20px;
+    }
+
+    .metric-card { display: flex; justify-content: space-between; align-items: center; }
+    .metric-card p { color: var(--text-secondary); font-size: 0.8rem; margin-bottom: 4px; }
+    .metric-card h3 { font-size: 1.6rem; font-weight: 700; }
+    .metric-card span { font-size: 0.7rem; color: var(--text-secondary); }
+
+    .metric-icon { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; }
+    .metric-icon.blue { background: rgba(47, 107, 242, 0.15); color: var(--accent-blue); }
+    .metric-icon.green { background: rgba(32, 201, 151, 0.15); color: var(--accent-green); }
+    .metric-icon.cyan { background: rgba(23, 162, 184, 0.15); color: var(--accent-cyan); }
+    .metric-icon.orange { background: rgba(253, 126, 20, 0.15); color: var(--accent-orange); }
+    .metric-icon.red { background: rgba(220, 53, 69, 0.15); color: var(--accent-red); }
+
+    /* --- Middle Segment Analytics Grid --- */
+    .analytics-grid {
+        display: grid;
+        grid-template-columns: 1.2fr 1fr 1fr 1fr;
+        gap: 20px;
+    }
+
+    .analytics-grid h4 { font-size: 0.95rem; margin-bottom: 15px; color: var(--text-secondary); }
+
+    .chart-flex { display: flex; align-items: center; gap: 20px; }
+    .donut-wrapper { position: relative; width: 100px; height: 100px; }
+    .donut-chart-multi { width: 100%; height: 100%; border-radius: 50%; border: 10px solid var(--accent-green); border-top-color: var(--accent-cyan); border-right-color: var(--accent-orange); border-bottom-color: var(--accent-red); }
+    .inner-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; }
+    .inner-text h3 { font-size: 1.2rem; }
+    .inner-text small { font-size: 0.65rem; color: var(--text-secondary); }
+
+    .status-legend { list-style: none; font-size: 0.8rem; display: flex; flex-direction: column; gap: 6px; }
+    .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; }
+    .green-dot { background: var(--accent-green); }
+    .cyan-dot { background: var(--accent-cyan); }
+    .orange-dot { background: var(--accent-orange); }
+    .red-dot { background: var(--accent-red); }
+    .gray-dot { background: #495057; }
+
+    /* --- Fuel Arc Layout Details --- */
+    .fuel-content { display: flex; flex-direction: column; align-items: center; }
+    .gauge-box { width: 110px; height: 55px; overflow: hidden; position: relative; }
+    .fuel-arc { width: 110px; height: 110px; border: 8px solid var(--border-color); border-top-color: var(--accent-green); border-left-color: var(--accent-green); border-radius: 50%; text-align: center; padding-top: 15px; font-weight: bold; font-size: 1.1rem; }
+    .fuel-arc small { font-size: 0.55rem; color: var(--text-secondary); display: block; }
+    .fuel-footer { display: flex; justify-content: space-between; width: 100%; margin-top: 15px; font-size: 0.8rem; text-align: center; }
+
+    /* --- Alerts List Counters --- */
+    .count-list { list-style: none; display: flex; flex-direction: column; gap: 12px; font-size: 0.85rem; }
+    .count-list li { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 8px; }
+    .count-list li:last-child { border-bottom: none; }
+    .count-list i { margin-right: 6px; }
+
+    .red-text { color: var(--accent-red); }
+    .orange-text { color: var(--accent-orange); }
+    .blue-text { color: var(--accent-blue); }
+    .purple-text { color: var(--accent-purple); }
+    .green-text { color: var(--accent-green); }
+
+    /* --- Quick Actions Grid Matrix Buttons --- */
+    .action-grid-buttons { display: flex; flex-direction: column; gap: 8px; }
+    .action-item { background: #1B2436; border: 1px solid var(--border-color); border-radius: 6px; padding: 8px 12px; color: white; text-align: left; font-size: 0.8rem; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+    .action-item:hover { background-color: #232F46; }
+
+    /* --- Bottom Split Table Workspace Grid --- */
+    .bottom-split-grid {
+        display: grid;
+        grid-template-columns: 2.5fr 1fr;
+        gap: 20px;
+    }
+
+    .table-container { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .table-container .card-header { padding: 20px 20px 10px 20px; }
+
+    .responsive-table { flex-grow: 1; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem; }
+    th, td { padding: 12px 20px; border-bottom: 1px solid var(--border-color); }
+    th { color: var(--text-secondary); font-weight: 500; font-size: 0.8rem; background-color: #161D2B; }
+
+    .status-lbl { font-size: 0.75rem; padding: 4px 8px; border-radius: 15px; font-weight: 500; }
+    .label-cyan { background: rgba(23, 162, 184, 0.15); color: var(--accent-cyan); }
+    .label-orange { background: rgba(253, 126, 20, 0.15); color: var(--accent-orange); }
+
+    .num-val { font-size: 0.75rem; display: block; margin-bottom: 4px; }
+    .progress-container { width: 80px; height: 4px; background: #1A2232; border-radius: 2px; overflow: hidden; }
+    .bar { height: 100%; }
+    .bar-green { background: var(--accent-green); }
+    .bar-orange { background: var(--accent-orange); }
+
+    .action-icons { display: flex; gap: 12px; color: var(--text-secondary); cursor: pointer; }
+    .action-icons i:hover { color: white; }
+
+    /* --- Table Footer Pagination controls --- */
+    .table-pagination { display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; font-size: 0.8rem; color: var(--text-secondary); }
+    .pagination-pages { display: flex; align-items: center; gap: 5px; }
+    .pagination-pages button { background: #171E2E; border: 1px solid var(--border-color); color: white; width: 28px; height: 28px; border-radius: 4px; cursor: pointer; }
+    .pagination-pages button.active { background: var(--accent-blue); border-color: var(--accent-blue); }
+
+    /* --- Right Side List Panel Modules --- */
+    .right-performance-column { display: flex; flex-direction: column; gap: 20px; }
+    .side-list-card h5 { font-size: 0.85rem; color: var(--text-secondary); }
+
+    .progress-rank-list { list-style: none; display: flex; flex-direction: column; gap: 12px; font-size: 0.8rem; margin-top: 5px; }
+    .rank-title { display: flex; justify-content: space-between; margin-bottom: 4px; }
+    .progress-rank-list .progress-container { width: 100%; }
+
+    .maintenance-alert-rows { list-style: none; display: flex; flex-direction: column; gap: 12px; margin-top: 5px; font-size: 0.8rem; }
+    .maintenance-alert-rows li { display: flex; justify-content: space-between; align-items: center; }
+    .badge-tag { font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; font-weight: bold; }
+    .status-red { background: rgba(220, 53, 69, 0.2); color: var(--accent-red); }
+    .status-orange { background: rgba(253, 126, 20, 0.2); color: var(--accent-orange); }
+
+    /* --- Sticky System Footer --- */
+    .footer { margin-top: auto; display: flex; justify-content: space-between; padding-top: 20px; border-top: 1px solid var(--border-color); color: var(--text-secondary); font-size: 0.8rem; }
+</style>
+<body>
+    <div class="dashboard-container">
+        
+        <!-- Sidebar Navigation -->
+        {% include 'gpsAd/_sidebar.html' %}
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            
+            <!-- Header Navbar -->
+            <header class="header">
+                <div class="header-title">
+                    <h1>Vehicles</h1>
+                    <p>Manage and monitor your fleet vehicles</p>
+                </div>
+                <div class="header-controls">
+                    <div class="date-picker">
+                        <i class="fa-regular fa-calendar"></i> May 20, 2024 - May 27, 2024 <i class="fa-solid fa-chevron-down"></i>
+                    </div>
+                    <div class="search-bar">
+                        <input type="text" placeholder="Search vehicles...">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </div>
+                    <button class="icon-btn filter-btn"><i class="fa-solid fa-sliders"></i></button>
+                    <button class="icon-btn notification-badge"><i class="fa-solid fa-bell"></i><span class="badge">5</span></button>
+                    <div class="profile">
+                        <img src="https://via.placeholder.com/35" alt="Admin Profile">
+                        <div class="profile-info">
+                            <span class="name">Admin</span>
+                            <span class="role">Super Admin</span>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Metrics Row (5 Columns) -->
+            <section class="metrics-row">
+                <div class="card metric-card">
+                    <div>
+                        <p>Total Vehicles</p>
+                        <h3 id="vehTotal">0</h3>
+                        <span>All vehicles in fleet</span>
+                    </div>
+                    <div class="metric-icon blue"><i class="fa-solid fa-car"></i></div>
+                </div>
+                <div class="card metric-card">
+                    <div>
+                        <p>Online Vehicles</p>
+                        <h3 id="vehOnline">0</h3>
+                        <span>Currently online</span>
+                    </div>
+                    <div class="metric-icon green"><i class="fa-solid fa-wifi"></i></div>
+                </div>
+                <div class="card metric-card">
+                    <div>
+                        <p>Moving Vehicles</p>
+                        <h3 id="vehMoving">0</h3>
+                        <span>Currently moving</span>
+                    </div>
+                    <div class="metric-icon cyan"><i class="fa-solid fa-arrows-spin"></i></div>
+                </div>
+                <div class="card metric-card">
+                    <div>
+                        <p>Idle Vehicles</p>
+                        <h3 id="vehIdle">0</h3>
+                        <span>Currently idle</span>
+                    </div>
+                    <div class="metric-icon orange"><i class="fa-solid fa-pause"></i></div>
+                </div>
+                <div class="card metric-card">
+                    <div>
+                        <p>Offline Vehicles</p>
+                        <h3 id="vehOffline">0</h3>
+                        <span>Currently offline</span>
+                    </div>
+                    <div class="metric-icon red"><i class="fa-solid fa-wifi-slash"></i></div>
+                </div>
+            </section>
+
+            <!-- Analytics Middle Block -->
+            <section class="analytics-grid">
+                <!-- Vehicle Status Circle Block -->
+                <div class="card status-chart-card">
+                    <h4>Vehicle Status</h4>
+                    <div class="chart-flex">
+                        <div class="donut-wrapper">
+                            <div class="donut-chart-multi"></div>
+                            <div class="inner-text">
+                                <h3 id="vehDonutTotal">0</h3>
+                                <small>Total</small>
+                            </div>
+                        </div>
+                        <ul class="status-legend" id="vehStatusLegend">
+                            <li><span class="dot green-dot"></span> 0 (0%) <small>Online</small></li>
+                            <li><span class="dot cyan-dot"></span> 0 (0%) <small>Moving</small></li>
+                            <li><span class="dot orange-dot"></span> 0 (0%) <small>Idle</small></li>
+                            <li><span class="dot red-dot"></span> 0 (0%) <small>Offline</small></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Fuel Overview Block -->
+                <div class="card fuel-card">
+                    <h4>Fuel Overview</h4>
+                    <div class="fuel-content">
+                        <div class="gauge-box">
+                            <div class="fuel-arc" id="vehAvgFuel">-- <br><small>Average Fuel Level</small></div>
+                        </div>
+                        <div class="fuel-footer">
+                            <div><small>Tracked</small><p id="vehTrackedCount">0</p></div>
+                            <div><small>Active Trips</small><p id="vehActiveTrips">0</p></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Alerts Counter Summary -->
+                <div class="card quick-list-card">
+                    <div class="card-header">
+                        <h4>Alerts Summary</h4>
+                        <a href="{% url 'alerts' %}" class="view-all">View All</a>
+                    </div>
+                    <ul class="count-list" id="vehAlertSummary">
+                        <li><span><i class="fa-solid fa-triangle-exclamation red-text"></i> Overspeed</span> <strong>0</strong></li>
+                        <li><span><i class="fa-solid fa-battery-quarter orange-text"></i> Low Battery</span> <strong>0</strong></li>
+                        <li><span><i class="fa-solid fa-draw-polygon purple-text"></i> Geofence</span> <strong>0</strong></li>
+                    </ul>
+                </div>
+
+                <!-- Action Shortcut Buttons -->
+                <div class="card actions-card">
+                    <h4>Quick Actions</h4>
+                    <div class="action-grid-buttons">
+                        <button type="button" class="action-item" onclick="openAddVehicleModal()"><i class="fa-solid fa-car blue-text"></i> Add New Vehicle</button>
+                        <button type="button" class="action-item" onclick="window.location.href='{% url 'drivers' %}'"><i class="fa-solid fa-user-plus green-text"></i> Assign Driver</button>
+                        <button type="button" class="action-item" onclick="window.location.href='{% url 'geofences' %}'"><i class="fa-solid fa-draw-polygon orange-text"></i> Create Geofence</button>
+                        <button type="button" class="action-item" onclick="window.location.href='{% url 'alerts' %}'"><i class="fa-solid fa-bell red-text"></i> Manage Alerts</button>
+                        <button type="button" class="action-item" onclick="window.location.href='{% url 'reports' %}'"><i class="fa-solid fa-file-invoice purple-text"></i> Generate Report</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Bottom Table & Right Metrics Section Layout -->
+            <section class="bottom-split-grid">
+                
+                <!-- Main Vehicles Data Table Container -->
+                <div class="card table-container">
+                    <div class="card-header">
+                        <h4>Vehicles List</h4>
+                    </div>
+                    <div class="responsive-table">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Vehicle</th>
+                                    <th>Driver</th>
+                                    <th>Status</th>
+                                    <th>Speed</th>
+                                    <th>Fuel Level</th>
+                                    <th>Last Update</th>
+                                    <th>Location</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="vehiclesTableBody">
+                                <tr><td colspan="8" style="text-align:center; color:#8A94A6;">Loading vehicles...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <!-- Pagination footer -->
+                    <div class="table-pagination">
+                        <span>Showing 1 to 5 of 52 vehicles</span>
+                        <div class="pagination-pages">
+                            <button class="nav-p"><i class="fa-solid fa-chevron-left"></i></button>
+                            <button class="page-num active">1</button>
+                            <button class="page-num">2</button>
+                            <button class="page-num">3</button>
+                            <span>...</span>
+                            <button class="page-num">11</button>
+                            <button class="nav-p"><i class="fa-solid fa-chevron-right"></i></button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Secondary Performance Layout Panel Right Side -->
+                <div class="right-performance-column">
+                    <!-- Top Distance Performance -->
+                    <div class="card side-list-card">
+                        <div class="card-header">
+                            <h5>Top Vehicles by Distance</h5>
+                            <a href="#" class="view-all">View All</a>
+                        </div>
+                        <ul class="progress-rank-list" id="vehTopDistanceList">
+                            <li><div class="rank-title"><span>No distance data yet</span> <strong>0 km</strong></div></li>
+                        </ul>
+                    </div>
+
+                    <!-- Maintenance Monitor Reminders -->
+                    <div class="card side-list-card">
+                        <div class="card-header">
+                            <h5>Maintenance Due</h5>
+                            <a href="{% url 'maintenance' %}" class="view-all">View All</a>
+                        </div>
+                        <ul class="maintenance-alert-rows" id="vehMaintenanceList">
+                            <li><div><strong>No maintenance due</strong><p class="sub-txt">All scheduled services clear</p></div></li>
+                        </ul>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- Sticky Footer System Stamp -->
+            <footer class="footer">
+                <p>&copy; 2024 T25 Tracker System. All rights reserved.</p>
+                <p>Version 1.0.0</p>
+            </footer>
+        </main>
+    </div>
+
+    <script>
+    (function () {
+        async function loadVehiclesTable() {
+            try {
+                const [res, maintRes] = await Promise.all([
+                    fetch('/api/live-vehicles/'),
+                    fetch('/api/maintenance/')
+                ]);
+                if (!res.ok) return;
+                const data = await res.json();
+                const s = data.summary || {};
+                const tbody = document.getElementById('vehiclesTableBody');
+                const vehicles = data.vehicles || [];
+                const moving = vehicles.filter(v => v.is_online && v.speed > 0).length;
+                const idle = vehicles.filter(v => v.is_online && v.speed <= 0).length;
+
+                document.getElementById('vehTotal').textContent = s.total || 0;
+                document.getElementById('vehOnline').textContent = s.online || 0;
+                document.getElementById('vehMoving').textContent = moving;
+                document.getElementById('vehIdle').textContent = idle;
+                document.getElementById('vehOffline').textContent = s.offline || 0;
+                document.getElementById('vehDonutTotal').textContent = s.total || 0;
+                document.getElementById('vehTrackedCount').textContent = s.total || 0;
+                document.getElementById('vehActiveTrips').textContent = s.active_trips || 0;
+
+                const pct = (n) => s.total > 0 ? ((n / s.total) * 100).toFixed(1) : '0.0';
+                document.getElementById('vehStatusLegend').innerHTML = `
+                    <li><span class="dot green-dot"></span> ${s.online || 0} (${pct(s.online || 0)}%) <small>Online</small></li>
+                    <li><span class="dot cyan-dot"></span> ${moving} (${pct(moving)}%) <small>Moving</small></li>
+                    <li><span class="dot orange-dot"></span> ${idle} (${pct(idle)}%) <small>Idle</small></li>
+                    <li><span class="dot red-dot"></span> ${s.offline || 0} (${pct(s.offline || 0)}%) <small>Offline</small></li>
+                `;
+
+                const fueled = vehicles.filter(v => v.fuel_level !== null && v.fuel_level !== undefined);
+                document.getElementById('vehAvgFuel').innerHTML = fueled.length > 0
+                    ? `${Math.round(fueled.reduce((a, v) => a + v.fuel_level, 0) / fueled.length)}% <br><small>Average Fuel Level</small>`
+                    : `N/A <br><small>Average Fuel Level</small>`;
+
+                const alerts = data.alerts || [];
+                const overspeedCount = alerts.filter(a => a.alert_type === 'overspeed').length;
+                const battCount = alerts.filter(a => a.alert_type === 'low_battery').length;
+                const geoCount = alerts.filter(a => a.alert_type.startsWith('geofence')).length;
+                document.getElementById('vehAlertSummary').innerHTML = `
+                    <li><span><i class="fa-solid fa-triangle-exclamation red-text"></i> Overspeed</span> <strong>${overspeedCount}</strong></li>
+                    <li><span><i class="fa-solid fa-battery-quarter orange-text"></i> Low Battery</span> <strong>${battCount}</strong></li>
+                    <li><span><i class="fa-solid fa-draw-polygon purple-text"></i> Geofence</span> <strong>${geoCount}</strong></li>
+                `;
+
+                const topVeh = data.top_vehicles || [];
+                document.getElementById('vehTopDistanceList').innerHTML = topVeh.length > 0
+                    ? topVeh.map((t, i) => `<li><div class="rank-title"><span>${i + 1}. ${t.plate_number}</span> <strong>${t.distance_km.toFixed(2)} km</strong></div></li>`).join('')
+                    : '<li><div class="rank-title"><span>No distance data yet</span> <strong>0 km</strong></div></li>';
+
+                if (maintRes.ok) {
+                    const mData = await maintRes.json();
+                    const recs = (mData.records || []).slice(0, 3);
+                    document.getElementById('vehMaintenanceList').innerHTML = recs.length > 0
+                        ? recs.map(r => `<li><div><strong>${r.plate_number}</strong><p class="sub-txt">${r.service_type}</p></div><span class="badge-tag">${r.status}</span></li>`).join('')
+                        : '<li><div><strong>No maintenance due</strong><p class="sub-txt">All scheduled services clear</p></div></li>';
+                }
+                if (vehicles.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#8A94A6;">No vehicles registered yet. Click "Add New Vehicle" to register an FMB920 tracker.</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = vehicles.map(v => {
+                    const statusBadge = v.is_online
+                        ? (v.speed > 0 ? '<span class="status-lbl label-cyan">● Moving</span>' : '<span class="status-lbl label-orange">● Online / Idle</span>')
+                        : '<span class="status-lbl" style="background:rgba(220,53,69,0.15); color:#DC3545;">● Offline</span>';
+                    const fuel = v.fuel_level !== null && v.fuel_level !== undefined ? v.fuel_level : 0;
+                    const fuelDisplay = v.fuel_level !== null && v.fuel_level !== undefined ? `${fuel}%` : 'N/A';
+                    return `
+                        <tr>
+                            <td><strong>${v.plate_number}</strong><br><small class="sub-txt">${v.name || 'FMB920'} • IMEI ${v.imei}</small></td>
+                            <td>${v.driver || 'Unassigned'}</td>
+                            <td>${statusBadge}</td>
+                            <td>${Math.round(v.speed)} km/h</td>
+                            <td>
+                                <span class="num-val">${fuelDisplay}</span>
+                                <div class="progress-container"><div class="bar bar-green" style="width: ${fuel}%;"></div></div>
+                            </td>
+                            <td>${v.last_seen_ago}</td>
+                            <td>${v.location_name}</td>
+                            <td>
+                                <div class="action-icons" style="display:flex; gap:10px; align-items:center;">
+                                    <a href="/liveT/" title="View on Live Map" style="color:inherit;"><i class="fa-solid fa-location-dot"></i></a>
+                                    <button type="button" onclick="editVehicle(${v.id})" title="Edit Vehicle" style="background:none; border:none; color:#2F6BF2; cursor:pointer; font-size:14px;"><i class="fa-solid fa-pen-to-square"></i></button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+                window._cachedVehicles = vehicles;
+            } catch (err) {
+                console.error('Failed to load vehicles:', err);
+            }
+        }
+        window.editVehicle = async function (id) {
+            const v = (window._cachedVehicles || []).find(x => x.id === id);
+            if (!v) return;
+            let driverOpts = [{ value: '', label: 'Unassigned' }];
+            try {
+                const dRes = await fetch('/api/drivers/');
+                if (dRes.ok) {
+                    const dData = await dRes.json();
+                    driverOpts = driverOpts.concat((dData.drivers || []).map(d => ({ value: d.id, label: d.full_name })));
+                }
+            } catch (_) {}
+            openEditModal({
+                title: `Edit ${v.plate_number}`,
+                saveUrl: `/api/vehicles/${id}/update/`,
+                deleteUrl: `/api/vehicles/${id}/delete/`,
+                fields: [
+                    { name: 'plate_number', label: 'Plate Number', value: v.plate_number, required: true },
+                    { name: 'name', label: 'Vehicle Name', value: v.name },
+                    { name: 'imei', label: 'FMB920 IMEI', value: v.imei, required: true },
+                    { name: 'fuel_level', label: 'Fuel Level (%)', type: 'number', value: v.fuel_level ?? '' },
+                    { name: 'driver_id', label: 'Assigned Driver', type: 'select', value: v.driver_id ?? '', options: driverOpts }
+                ],
+                onDone: loadVehiclesTable
+            });
+        };
+        loadVehiclesTable();
+        setInterval(loadVehiclesTable, 15000);
+        window.onVehicleCreated = loadVehiclesTable;
+    })();
+    </script>
+    {% include 'gpsAd/_add_vehicle_modal.html' %}
+    {% include 'gpsAd/_mobile_nav.html' %}
+</body>
+</html>

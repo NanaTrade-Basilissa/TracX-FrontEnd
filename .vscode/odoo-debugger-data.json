@@ -1,0 +1,37 @@
+{
+    "projects": [],
+    "versions": {
+        "migrated-version": {
+            "id": "migrated-version",
+            "name": "Migrated Settings",
+            "odooVersion": "17.0",
+            "settings": {
+                "debuggerName": "odoo:18.0",
+                "debuggerVersion": "1.0.0",
+                "portNumber": 8018,
+                "shellPortNumber": 5018,
+                "limitTimeReal": 0,
+                "limitTimeCpu": 0,
+                "maxCronThreads": 0,
+                "extraParams": "--log-handler,odoo.addons.base.models.ir_attachment:WARNING",
+                "devMode": "--dev=all",
+                "dumpsFolder": "/dumps",
+                "odooPath": "./odoo",
+                "enterprisePath": "./enterprise",
+                "designThemesPath": "./design-themes",
+                "customAddonsPath": "./custom-addons",
+                "pythonPath": "./venv/bin/python",
+                "subModulesPaths": "",
+                "installApps": "",
+                "upgradeApps": "",
+                "preCheckoutCommands": [],
+                "postCheckoutCommands": []
+            },
+            "isActive": true,
+            "createdAt": "2026-07-06T16:34:51.491Z",
+            "updatedAt": "2026-07-06T16:34:51.491Z"
+        }
+    },
+    "activeVersion": "migrated-version",
+    "dbTemplates": []
+}

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>T25 Tracker - Fuel Monitoring</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-dark: #0b0e14;
+            --bg-sidebar: #111622;
+            --bg-card: #151c2c;
+            --bg-active: #2b3595;
+            --text-main: #ffffff;
+            --text-muted: #8a99ad;
+            --border-color: #212a3d;
+            --green: #20c997;
+            --blue: #3b82f6;
+            --orange: #f59e0b;
+            --red: #ef4444;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { background: var(--bg-dark); color: var(--text-main); display: flex; min-height: 100vh; }
+        .sidebar { width: 240px; background: var(--bg-sidebar); border-right: 1px solid var(--border-color); padding: 20px 0; display: flex; flex-direction: column; }
+        .brand { padding: 0 24px 24px; font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+        .nav-menu { list-style: none; flex: 1; }
+        .nav-menu li a { display: flex; align-items: center; gap: 12px; padding: 12px 24px; color: var(--text-muted); text-decoration: none; font-size: 14px; transition: 0.2s; }
+        .nav-menu li a:hover, .nav-menu li a.active { background: var(--bg-active); color: #fff; border-left: 3px solid var(--blue); }
+        .main-content { flex: 1; padding: 24px 30px; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+        .card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border-color); font-size: 13px; }
+        th { color: var(--text-muted); font-weight: 600; }
+        .bar-wrap { width: 120px; height: 8px; background: #0b0e14; border-radius: 4px; overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 8px; }
+        .bar-fill { height: 100%; background: var(--green); }
+    </style>
+</head>
+<body>
+    {% include 'gpsAd/_sidebar.html' %}
+    <main class="main-content">
+        <div class="header">
+            <div>
+                <h2>Fuel Monitoring &amp; Usage Alerts</h2>
+                <p style="color:var(--text-muted); font-size:13px;">Live fleet fuel levels, estimated consumption, and low-fuel alerts (&le; 20%)</p>
+            </div>
+        </div>
+        <div class="card">
+            <h3>Log / Update Fuel Level</h3>
+            <form id="fuelUpdateForm" style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:12px;">
+                <select id="fuelVehicleSelect" required style="padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-dark); color:#fff;"></select>
+                <input id="fuelLevelInput" type="number" min="0" max="100" placeholder="Fuel % (<= 20% triggers alert)" required style="padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-dark); color:#fff;">
+                <button type="submit" style="padding:10px; border-radius:8px; border:none; background:#2F6BF2; color:#fff; font-weight:600; cursor:pointer;">Update Fuel</button>
+            </form>
+        </div>
+        <div class="card">
+            <h3>Fleet Fuel Levels</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Plate Number</th>
+                        <th>Vehicle</th>
+                        <th>Status</th>
+                        <th>Est. Fuel Used</th>
+                        <th>Fuel Level</th>
+                        <th>Alert State</th>
+                        <th>Last Seen</th>
+                    </tr>
+                </thead>
+                <tbody id="fuelTableBody">
+                    <tr><td colspan="7" style="color:var(--text-muted);">Loading fuel data...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+    <script>
+        async function loadFuel() {
+            const res = await fetch('/api/live-vehicles/');
+            if (!res.ok) return;
+            const data = await res.json();
+            const tbody = document.getElementById('fuelTableBody');
+            const vehicles = data.vehicles || [];
+            const sel = document.getElementById('fuelVehicleSelect');
+            if (sel && vehicles.length) {
+                const prev = sel.value;
+                sel.innerHTML = vehicles.map(v => `<option value="${v.id}">${v.plate_number} (${v.imei})</option>`).join('');
+                if (prev) sel.value = prev;
+            }
+            if (!vehicles.length) {
+                tbody.innerHTML = '<tr><td colspan="7" style="color:var(--text-muted);">No vehicles registered yet.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = vehicles.map(v => {
+                const fuel = v.fuel_level !== null && v.fuel_level !== undefined ? v.fuel_level : 0;
+                const label = v.fuel_level !== null && v.fuel_level !== undefined ? `${fuel}%` : 'N/A';
+                const estUsed = ((v.distance_km || 0) * 0.1).toFixed(2);
+                const isLow = v.fuel_level !== null && v.fuel_level !== undefined && fuel <= 20;
+                const alertBadge = isLow
+                    ? '<span style="color:var(--red); font-weight:700;"><i class="fa-solid fa-triangle-exclamation"></i> Low Fuel Alert</span>'
+                    : '<span style="color:var(--green);">Normal</span>';
+                return `<tr>
+                    <td><strong>${v.plate_number}</strong></td>
+                    <td>${v.name || 'FMB920'}</td>
+                    <td style="color:${v.is_online ? 'var(--green)' : 'var(--red)'};">${v.is_online ? 'Online' : 'Offline'}</td>
+                    <td>${estUsed} L</td>
+                    <td>${label} <span class="bar-wrap"><span class="bar-fill" style="width:${fuel}%; background:${isLow ? 'var(--red)' : 'var(--green)'};"></span></span></td>
+                    <td>${alertBadge}</td>
+                    <td>${v.last_seen_ago}</td>
+                </tr>`;
+            }).join('');
+        }
+        document.getElementById('fuelUpdateForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const vid = document.getElementById('fuelVehicleSelect').value;
+            const lvl = document.getElementById('fuelLevelInput').value;
+            if (!vid) return;
+            await fetch(`/api/vehicles/${vid}/fuel/`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ fuel_level: lvl })
+            });
+            e.target.reset();
+            loadFuel();
+        });
+        loadFuel();
+        setInterval(loadFuel, 15000);
+    </script>
+    {% include 'gpsAd/_mobile_nav.html' %}
+</body>
+</html>

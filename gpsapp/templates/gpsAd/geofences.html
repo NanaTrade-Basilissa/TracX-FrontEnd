@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>T25 Tracker - Geofences Panel</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<style>
+        /* --- Styling Configurations & Layout Variables --- */
+    :root {
+        --bg-main: #0B0E14;
+        --bg-card: #121824;
+        --bg-sidebar: #0F131C;
+        --text-primary: #FFFFFF;
+        --text-secondary: #8A94A6;
+        --accent-blue: #2F6BF2;
+        --accent-green: #20C997;
+        --accent-orange: #FD7E14;
+        --accent-red: #DC3545;
+        --accent-purple: #6F42C1;
+        --accent-gold: #FFC107;
+        --border-color: #1F2839;
+    }
+
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+        background-color: var(--bg-main);
+        color: var(--text-primary);
+        overflow-x: hidden;
+    }
+
+    .dashboard-container {
+        display: flex;
+        min-height: 100vh;
+    }
+
+    /* --- Navigation Sidebar Panel --- */
+    .sidebar {
+        width: 260px;
+        background-color: var(--bg-sidebar);
+        border-right: 1px solid var(--border-color);
+        display: flex;
+        flex-direction: column;
+        padding: 20px 0;
+    }
+
+    .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 0 25px 25px 25px;
+        border-bottom: 1px solid var(--border-color);
+        color: var(--accent-green);
+    }
+    .brand h2 { font-size: 1.2rem; color: var(--text-primary); }
+
+    .nav-links {
+        margin-top: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        flex-grow: 1;
+    }
+    .nav-links a, .logout a {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        padding: 12px 25px;
+        color: var(--text-secondary);
+        text-decoration: none;
+        font-size: 0.95rem;
+    }
+    .nav-links a:hover, .nav-links a.active {
+        color: var(--text-primary);
+        background-color: #192231;
+    }
+    .nav-links a.active {
+        border-left: 4px solid var(--accent-blue);
+        background-color: #1e293b;
+    }
+
+    .logout { border-top: 1px solid var(--border-color); padding-top: 15px; }
+
+    /* --- Workspace Frame Framework Base --- */
+    .main-content {
+        flex-grow: 1;
+        padding: 22px;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+        max-width: calc(100vw - 260px);
+    }
+
+    .card {
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        padding: 18px;
+    }
+
+    .card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 15px;
+    }
+    .view-all { font-size: 0.8rem; color: var(--accent-blue); text-decoration: none; }
+    .sub-txt { color: var(--text-secondary); font-size: 0.72rem; }
+
+    /* --- Top Header Navigation Elements --- */
+    .header { display: flex; justify-content: space-between; align-items: center; }
+    .header-title h1 { font-size: 1.5rem; font-weight: 600; }
+    .header-title p { color: var(--text-secondary); font-size: 0.85rem; }
+    .header-controls { display: flex; align-items: center; gap: 15px; }
+
+    .date-picker, .search-bar {
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-color);
+        padding: 8px 12px;
+        border-radius: 6px;
+        font-size: 0.85rem;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .search-bar input { background: transparent; border: none; color: white; outline: none; font-size: 0.85rem; }
+
+    .icon-btn { background: transparent; border: 1px solid var(--border-color); width: 35px; height: 35px; border-radius: 6px; color: var(--text-secondary); display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative; }
+    .notification-badge .badge { position: absolute; top: -4px; right: -4px; background-color: var(--accent-red); color: white; font-size: 0.65rem; padding: 2px 5px; border-radius: 50%; }
+
+    .profile { display: flex; align-items: center; gap: 10px; border-left: 1px solid var(--border-color); padding-left: 15px; }
+    .profile img { border-radius: 50%; }
+    .profile-info { display: flex; flex-direction: column; }
+    .profile-info .name { font-weight: 600; font-size: 0.85rem; }
+    .profile-info .role { font-size: 0.75rem; color: var(--text-secondary); }
+
+    /* --- 5-Column Metrics Matrix Rows Layout --- */
+    .metrics-five-grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 15px;
+    }
+    .metrics-five-grid .metric-card { display: flex; justify-content: space-between; align-items: center; padding: 15px; }
+    .metrics-five-grid p { color: var(--text-secondary); font-size: 0.8rem; margin-bottom: 2px; }
+    .metrics-five-grid h3 { font-size: 1.45rem; font-weight: 700; }
+    .metrics-five-grid span { font-size: 0.7rem; color: var(--text-secondary); }
+    .metrics-five-grid .unit { font-size: 0.75rem; font-weight: normal; color: var(--text-secondary); }
+
+    .metric-icon { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.95rem; }
+    .metric-icon.purple { background: rgba(111, 66, 193, 0.15); color: var(--accent-purple); }
+    .metric-icon.green { background: rgba(32, 201, 151, 0.15); color: var(--accent-green); }
+    .metric-icon.blue { background: rgba(47, 107, 242, 0.15); color: var(--accent-blue); }
+    .metric-icon.red { background: rgba(220, 53, 69, 0.15); color: var(--accent-red); }
+    .metric-icon.gold { background: rgba(255, 193, 7, 0.15); color: var(--accent-gold); }
+
+    /* --- Middle Segment Split Container Layouts --- */
+    .middle-split-grid {
+        display: grid;
+        grid-template-columns: 1fr 1.25fr;
+        gap: 20px;
+        height: 440px;
+    }
+    .map-panel, .directory-panel { display: flex; flex-direction: column; }
+    .expand-btn { background: #171E2E; border: 1px solid var(--border-color); color: white; padding: 4px 10px; border-radius: 4px; font-size: 0.75rem; cursor: pointer; }
+
+    .map-container { background-color: #141A26; flex-grow: 1; border-radius: 6px; position: relative; border: 1px solid var(--border-color); overflow: hidden; }
+    .map-zoom-controls { position: absolute; top: 15px; left: 15px; display: flex; flex-direction: column; gap: 4px; z-index: 5; }
+    .map-zoom-controls button { width: 26px; height: 26px; background-color: var(--bg-card); border: 1px solid var(--border-color); color: white; border-radius: 4px; cursor: pointer; font-size: 0.75rem; }
+
+    /* Geofence Map Shapes Representation Modules */
+    .polygon-zone { position: absolute; opacity: 0.4; border: 2px solid; }
+    .zone-blue { background: rgba(47, 107, 242, 0.4); border-color: var(--accent-blue); }
+    .zone-green { background: rgba(32, 201, 151, 0.4); border-color: var(--accent-green); }
+    .zone-yellow { background: rgba(255, 193, 7, 0.4); border-color: var(--accent-gold); }
+
+    .circle-zone { position: absolute; border-radius: 50%; background: rgba(220, 53, 69, 0.25); border: 2px dashed var(--accent-red); display: flex; align-items: center; justify-content: center; }
+    .circle-zone span { font-size: 0.7rem; font-weight: bold; background: #121824; padding: 2px 6px; border-radius: 4px; }
+
+    /* Floating Zone Selector List Overlay Card */
+    .map-floating-layer-menu { position: absolute; top: 15px; right: 15px; background: rgba(18, 24, 36, 0.95); border: 1px solid var(--border-color); padding: 10px; border-radius: 6px; width: 140px; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
+    .layer-title-row { display: flex; justify-content: space-between; font-size: 0.75rem; font-weight: bold; border-bottom: 1px solid var(--border-color); padding-bottom: 4px; color: var(--text-secondary); }
+    .layer-item { display: flex; align-items: center; gap: 6px; font-size: 0.7rem; cursor: pointer; }
+    .layer-item input { margin-left: auto; }
+    .color-dot { width: 6px; height: 6px; border-radius: 50%; }
+    .blue-bg { background-color: var(--accent-blue); }
+    .red-bg { background-color: var(--accent-red); }
+    .green-bg { background-color: var(--accent-green); }
+    .light-blue-bg { background-color: #17A2B8; }
+    .yellow-bg { background-color: var(--accent-gold); }
+
+    /* Vector Map Drawing Toolbar Actions Interface */
+    .map-drawing-toolbar { position: absolute; bottom: 15px; right: 15px; background: #121824; border: 1px solid var(--border-color); border-radius: 6px; padding: 5px 10px; display: flex; align-items: center; gap: 10px; z-index: 5; }
+    .tool-label { font-size: 0.65rem; text-transform: uppercase; color: var(--text-secondary); font-weight: bold; border-right: 1px solid var(--border-color); padding-right: 8px; }
+    .tool-actions { display: flex; gap: 4px; }
+    .tool-actions button { background: transparent; border: none; color: var(--text-secondary); width: 24px; height: 24px; border-radius: 4px; cursor: pointer; font-size: 0.75rem; }
+    .tool-actions button.active, .tool-actions button:hover { background: #1C2638; color: white; }
+    .map-region-label { position: absolute; bottom: 12px; left: 12px; color: #2C3A54; font-size: 0.8rem; font-weight: 500; }
+
+    .map-selected-trip-footer { display: flex; background: #161D2B; border-top: 1px solid var(--border-color); padding: 10px 15px; gap: 15px; justify-content: space-between; }
+    .meta-item strong { font-size: 0.78rem; display: block; }
+    .meta-item p { font-size: 0.68rem; color: var(--text-secondary); margin-top: 2px; }
+
+    /* --- Activity Directory Multi Filter Layout Headers --- */
+    .directory-filter-header { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; }
+    .search-box-mini { background: #171E2E; border: 1px solid var(--border-color); padding: 6px 12px; border-radius: 4px; display: flex; align-items: center; gap: 8px; flex-grow: 1; }
+    .search-box-mini input { background: transparent; border: none; outline: none; color: white; font-size: 0.75rem; width: 100%; }
+    .search-box-mini i { color: var(--text-secondary); font-size: 0.75rem; }
+
+    .select-filter { background: #171E2E; border: 1px solid var(--border-color); padding: 6px 10px; border-radius: 4px; color: white; font-size: 0.75rem; outline: none; }
+    .list-layout-btn { background: #171E2E; border: 1px solid var(--border-color); color: var(--text-secondary); padding: 6px 10px; border-radius: 4px; cursor: pointer; }
+
+    .table-scroll-container { flex-grow: 1; overflow-y: auto; }
+    .activities-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.78rem; }
+    .activities-table th { color: var(--text-secondary); font-weight: 500; padding: 10px; border-bottom: 1px solid var(--border-color); background-color: #161D2B; }
+    .activities-table td { padding: 10px; border-bottom: 1px solid var(--border-color); }
+
+    .badge-type { font-size: 0.7rem; font-weight: bold; }
+    .info-txt { color: var(--accent-green); }
+    .warning-txt { color: var(--accent-orange); }
+    .action-dots { color: var(--text-secondary); cursor: pointer; }
+
+    .table-pagination-footer { display: flex; justify-content: space-between; align-items: center; padding-top: 12px; font-size: 0.75rem; color: var(--text-secondary); }
+    .page-controls-wrapper { display: flex; gap: 4px; }
+    .page-controls-wrapper button { background: #171E2E; border: 1px solid var(--border-color); color: white; width: 24px; height: 24px; border-radius: 4px; cursor: pointer; }
+    .page-controls-wrapper button.active { background: var(--accent-blue); border-color: var(--accent-blue); }
+
+    /* --- Bottom Area Analysis Blocks Setup --- */
+    .bottom-analytics-four {
+        display: grid;
+        grid-template-columns: 0.95fr 1.05fr 1.1fr 0.9fr;
+        gap: 15px;
+    }
+    .bottom-analytics-four h4 { font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 12px; }
+
+    /* Column 1: Vertical Profile Cards Stack Layout */
+    .flex-column-stack { display: flex; flex-direction: column; gap: 12px; }
+    .mini-inspector-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+    .mini-inspector-card .id-banner { display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; }
+    .mini-inspector-card .profile-block { display: flex; align-items: center; gap: 8px; font-size: 0.75rem; }
+    .vehicle-avatar { font-size: 1rem; color: var(--text-secondary); }
+    .driver-img { border-radius: 50%; }
+
+    .list-rankings-card { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .list-search-input { background: #161D2B; border: 1px solid var(--border-color); padding: 5px 10px; border-radius: 4px; display: flex; align-items: center; gap: 6px; }
+    .list-search-input input { background: transparent; border: none; outline: none; color: white; font-size: 0.75rem; width: 100%; }
+    .status-select { background: transparent; border: none; color: var(--text-secondary); font-size: 0.7rem; outline: none; }
+    .rank-row-item { display: flex; justify-content: space-between; font-size: 0.75rem; border-bottom: 1px solid var(--border-color); padding-bottom: 4px; margin-top: 4px; }
+    .label-green { background: rgba(32, 201, 151, 0.15); color: var(--accent-green); padding: 2px 6px; border-radius: 4px; font-size: 0.65rem; }
+
+    /* Column 2: Rules Table Properties Config Metadata Sheet */
+    .rules-management-panel { display: flex; flex-direction: column; }
+    .rules-meta-list { list-style: none; display: flex; flex-direction: column; gap: 8px; flex-grow: 1; }
+    .rules-meta-list li { display: flex; justify-content: space-between; font-size: 0.75rem; border-bottom: 1px solid #171E2E; padding-bottom: 5px; }
+    .rules-meta-list .lbl { color: var(--text-secondary); }
+    .rules-meta-list .val { font-weight: 500; text-align: right; max-width: 60%; }
+    .accent-txt { color: var(--accent-blue); font-weight: bold !important; }
+    .geo-coords { font-family: monospace; font-size: 0.7rem; color: #17A2B8; }
+    .scrollable-tags { font-size: 0.68rem; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; display: block; }
+    .update-action-btn { background: var(--accent-blue); border: none; color: white; padding: 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; margin-top: 10px; cursor: pointer; width: 100%; align-self: flex-end; }
+
+    /* Column 3: Graph Plot Interface Elements */
+    .trend-analysis-panel .label-shift { margin-top: -6px; margin-bottom: 6px; }
+    .chart-canvas-area { height: 110px; background-color: #151B26; border-radius: 6px; border: 1px solid var(--border-color); position: relative; }
+    .trend-sparkline-svg { width: 100%; height: 100%; padding: 10px 20px; }
+    .chart-y-axis { position: absolute; left: 5px; top: 6px; bottom: 6px; display: flex; flex-direction: column; justify-content: space-between; font-size: 0.58rem; color: #2C3A54; }
+    .chart-x-axis { position: absolute; bottom: -16px; left: 20px; right: 20px; display: flex; justify-content: space-between; font-size: 0.58rem; color: #2C3A54; }
+
+    .trend-metrics-footer { display: flex; justify-content: space-between; border-top: 1px solid var(--border-color); padding-top: 8px; font-size: 0.78rem; margin-top: 18px; }
+    .trend-metrics-footer small { color: var(--text-secondary); font-size: 0.68rem; display: block; margin-bottom: 1px; }
+
+    /* Column 4: Concentric Shape Breakdown Rings Graph Components */
+    .dual-pie-layout { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+    .concentric-rings-wrapper { position: relative; width: 75px; height: 75px; display: flex; align-items: center; justify-content: center; }
+    .outer-gauge-ring { width: 100%; height: 100%; border-radius: 50%; border: 6px solid var(--accent-green); border-top-color: var(--accent-orange); border-right-color: var(--accent-blue); position: absolute; }
+    .inner-gauge-ring { width: 70%; height: 70%; border-radius: 50%; border: 6px solid var(--accent-green); border-bottom-color: var(--accent-red); position: absolute; }
+
+    .geometry-legend { list-style: none; display: flex; flex-direction: column; gap: 3px; font-size: 0.72rem; }
+    .geometry-legend li { display: flex; align-items: center; gap: 5px; }
+    .geometry-legend .dot { width: 5px; height: 5px; border-radius: 50%; display: inline-block; }
+    .geometry-legend p { display: inline-block; }
+
+    .driver-percentage-callout { display: flex; flex-direction: column; gap: 4px; background: #151C28; border: 1px solid var(--border-color); padding: 6px; border-radius: 4px; }
+    .driver-tag { font-size: 0.7rem; display: flex; align-items: center; gap: 6px; color: var(--text-secondary); }
+    .driver-tag i { color: var(--accent-blue); }
+
+    /* --- Universal App Footer Layout --- */
+    .footer { margin-top: auto; display: flex; justify-content: space-between; padding-top: 20px; border-top: 1px solid var(--border-color); color: var(--text-secondary); font-size: 0.8rem; }
+</style>
+
+<body>
+    <div class="dashboard-container">
+        
+        {% include 'gpsAd/_sidebar.html' %}
+
+        <main class="main-content">
+    <div class="header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+        <div><h2>Geofences</h2><p style="color:#8a99ad; font-size:13px;">Real geofence zones evaluated against live vehicle positions</p></div>
+    </div>
+    <div class="card" style="padding:20px; margin-bottom:20px;">
+        <h4 style="margin-bottom:12px;">Create Geofence Zone</h4>
+        <form id="geoForm" style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px;">
+            <input id="geoName" placeholder="Zone Name (e.g. Accra Yard)" required style="padding:10px; border-radius:8px; border:1px solid #263148; background:#0b0e14; color:#fff;">
+            <input id="geoLat" type="number" step="any" placeholder="Latitude (e.g. 5.7414)" required style="padding:10px; border-radius:8px; border:1px solid #263148; background:#0b0e14; color:#fff;">
+            <input id="geoLon" type="number" step="any" placeholder="Longitude (e.g. 0.0382)" required style="padding:10px; border-radius:8px; border:1px solid #263148; background:#0b0e14; color:#fff;">
+            <button type="submit" style="padding:10px; border-radius:8px; border:none; background:#2F6BF2; color:#fff; font-weight:600; cursor:pointer;">Add Geofence (500m)</button>
+        </form>
+    </div>
+    <div class="card" style="padding:20px; margin-bottom:20px;">
+        <div id="geoMap" style="width:100%; height:280px; border-radius:10px;"></div>
+    </div>
+    <div class="card" style="padding:20px;">
+        <h4 style="margin-bottom:12px;">Configured Geofences</h4>
+        <div class="responsive-table">
+            <table style="width:100%; border-collapse:collapse;">
+                <thead><tr><th>Name</th><th>Center Coords</th><th>Radius</th><th>Vehicles Inside</th><th>Actions</th></tr></thead>
+                <tbody id="geoTableBody"><tr><td colspan="5" style="color:#8a99ad;">Loading geofences...</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+    const geoMap = L.map('geoMap').setView([5.7414, 0.0382], 12);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri', maxZoom: 19 }).addTo(geoMap);
+    let geoLayers = L.layerGroup().addTo(geoMap);
+    async function loadGeofences() {
+        const res = await fetch('/api/geofences/');
+        if (!res.ok) return;
+        const data = await res.json();
+        geoLayers.clearLayers();
+        const tbody = document.getElementById('geoTableBody');
+        const list = data.geofences || [];
+        if (!list.length) {
+            tbody.innerHTML = '<tr><td colspan="5" style="color:#8a99ad;">No geofences created yet.</td></tr>';
+            return;
+        }
+        window._cachedGeofences = list;
+        list.forEach(g => {
+            L.circle([g.latitude, g.longitude], { radius: g.radius_meters, color: '#20c997', fillOpacity: 0.15 }).addTo(geoLayers).bindPopup(g.name);
+        });
+        tbody.innerHTML = list.map(g => `<tr>
+            <td><strong>${g.name}</strong></td>
+            <td>${g.latitude.toFixed(5)}, ${g.longitude.toFixed(5)}</td>
+            <td>${g.radius_meters} m</td>
+            <td>${g.vehicles_inside.length ? g.vehicles_inside.join(', ') : 'None'}</td>
+            <td><button type="button" onclick="editGeofence(${g.id})" style="background:none; border:none; color:#2F6BF2; cursor:pointer;"><i class="fa-solid fa-pen-to-square"></i> Edit</button></td>
+        </tr>`).join('');
+    }
+    window.editGeofence = function (id) {
+        const g = (window._cachedGeofences || []).find(x => x.id === id);
+        if (!g) return;
+        openEditModal({
+            title: `Edit Geofence ${g.name}`,
+            saveUrl: `/api/geofences/${id}/update/`,
+            deleteUrl: `/api/geofences/${id}/delete/`,
+            fields: [
+                { name: 'name', label: 'Zone Name', value: g.name, required: true },
+                { name: 'latitude', label: 'Latitude', type: 'number', value: g.latitude, required: true },
+                { name: 'longitude', label: 'Longitude', type: 'number', value: g.longitude, required: true },
+                { name: 'radius_meters', label: 'Radius (meters)', type: 'number', value: g.radius_meters, required: true }
+            ],
+            onDone: loadGeofences
+        });
+    };
+    document.getElementById('geoForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await fetch('/api/geofences/create/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name: document.getElementById('geoName').value,
+                latitude: document.getElementById('geoLat').value,
+                longitude: document.getElementById('geoLon').value,
+                radius_meters: 500
+            })
+        });
+        e.target.reset();
+        loadGeofences();
+    });
+    loadGeofences();
+    setInterval(loadGeofences, 15000);
+    </script>
+</main>
+    </div>
+    {% include 'gpsAd/_mobile_nav.html' %}
+</body>
+</html>

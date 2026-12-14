@@ -1,0 +1,636 @@
+{% load static %}
+<style>
+    .dashboard-container,
+    .app-container {
+        display: flex !important;
+        width: 100% !important;
+        min-height: 100vh !important;
+    }
+
+    .sidebar {
+        width: 260px !important;
+        min-width: 260px !important;
+        height: 100vh !important;
+        position: sticky !important;
+        top: 0 !important;
+        background-color: #111622 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        border-right: 1px solid #1f293d !important;
+        padding: 0 !important;
+        flex-shrink: 0 !important;
+        z-index: 100 !important;
+    }
+
+    .main-content {
+        flex: 1 1 0% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+    }
+
+    .sidebar-brand {
+        padding: 24px !important;
+        font-size: 20px !important;
+        font-weight: bold !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 12px !important;
+        color: #20c997 !important;
+    }
+
+    .sidebar-menu {
+        list-style: none !important;
+        padding: 0 12px !important;
+        margin: 0 !important;
+        flex-grow: 1 !important;
+        overflow-y: auto !important;
+        scrollbar-width: none !important;
+        -ms-overflow-style: none !important;
+    }
+
+    .sidebar,
+    .sidebar-menu {
+        scrollbar-width: none !important;
+        -ms-overflow-style: none !important;
+    }
+
+    .sidebar::-webkit-scrollbar,
+    .sidebar-menu::-webkit-scrollbar {
+        display: none !important;
+        width: 0 !important;
+        height: 0 !important;
+    }
+
+    .sidebar-menu li a {
+        display: flex !important;
+        align-items: center !important;
+        gap: 14px !important;
+        padding: 12px 16px !important;
+        color: #8a99ad !important;
+        text-decoration: none !important;
+        border-radius: 8px !important;
+        margin-bottom: 4px !important;
+        font-size: 14px !important;
+        transition: all 0.3s ease !important;
+    }
+
+    .sidebar-menu li.active a,
+    .sidebar-menu li a:hover {
+        background-color: #2b3595 !important;
+        color: #ffffff !important;
+    }
+
+    .sidebar-footer {
+        padding: 20px !important;
+        border-top: 1px solid #1f293d !important;
+    }
+
+    .logout-btn {
+        display: flex !important;
+        align-items: center !important;
+        gap: 12px !important;
+        color: #8a99ad !important;
+        text-decoration: none !important;
+        font-size: 14px !important;
+    }
+
+    .logout-btn:hover {
+        color: #ffffff !important;
+    }
+
+    .theme-toggle-btn {
+        width: 100% !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        padding: 10px 14px !important;
+        margin-bottom: 12px !important;
+        border-radius: 8px !important;
+        border: 1px solid #263148 !important;
+        background: #151c2c !important;
+        color: #d0d8e8 !important;
+        font-size: 13px !important;
+        font-weight: 600 !important;
+        cursor: pointer !important;
+        transition: all 0.2s ease !important;
+    }
+
+    /* --- Light (White) Theme Overrides --- */
+    html.light-theme,
+    html.light-theme body {
+        background-color: #f4f6f9 !important;
+        color: #111827 !important;
+    }
+
+    html.light-theme .main-content {
+        background-color: #f4f6f9 !important;
+        color: #111827 !important;
+    }
+
+    html.light-theme .sidebar {
+        background-color: #ffffff !important;
+        border-right: 1px solid #e5e7eb !important;
+    }
+
+    html.light-theme .sidebar-brand {
+        color: #059669 !important;
+    }
+
+    html.light-theme .sidebar-menu li a {
+        color: #4b5563 !important;
+    }
+
+    html.light-theme .sidebar-menu li.active a,
+    html.light-theme .sidebar-menu li a:hover {
+        background-color: #2F6BF2 !important;
+        color: #ffffff !important;
+    }
+
+    html.light-theme .sidebar-footer {
+        border-top: 1px solid #e5e7eb !important;
+    }
+
+    html.light-theme .logout-btn {
+        color: #4b5563 !important;
+    }
+
+    html.light-theme .logout-btn:hover {
+        color: #111827 !important;
+    }
+
+    html.light-theme .theme-toggle-btn {
+        background: #f3f4f6 !important;
+        border-color: #d1d5db !important;
+        color: #111827 !important;
+    }
+
+    html.light-theme .card,
+    html.light-theme .stat-card,
+    html.light-theme .metric-card,
+    html.light-theme .side-list-card,
+    html.light-theme .vehicle-sidebar,
+    html.light-theme .vehicle-inspector {
+        background-color: #ffffff !important;
+        border-color: #e5e7eb !important;
+        color: #111827 !important;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05) !important;
+    }
+
+    html.light-theme h1,
+    html.light-theme h2,
+    html.light-theme h3,
+    html.light-theme h4,
+    html.light-theme h5,
+    html.light-theme strong,
+    html.light-theme .profile-info span {
+        color: #111827 !important;
+    }
+
+    html.light-theme .profile-info,
+    html.light-theme .header-actions i {
+        color: #4b5563 !important;
+    }
+
+    html.light-theme p,
+    html.light-theme small,
+    html.light-theme th,
+    html.light-theme .sub-txt,
+    html.light-theme .header-title p {
+        color: #4b5563 !important;
+    }
+
+    html.light-theme td,
+    html.light-theme th,
+    html.light-theme .data-list-item,
+    html.light-theme .vehicle-list li,
+    html.light-theme .alert-item,
+    html.light-theme .data-row {
+        border-color: #e5e7eb !important;
+        color: #1f2937 !important;
+    }
+
+    html.light-theme input,
+    html.light-theme select,
+    html.light-theme textarea,
+    html.light-theme .date-picker,
+    html.light-theme .action-btn,
+    html.light-theme .action-item {
+        background-color: #f9fafb !important;
+        border-color: #d1d5db !important;
+        color: #111827 !important;
+    }
+
+    html.light-theme .mobile-topbar,
+    html.light-theme .mobile-bottom-nav {
+        background: rgba(255, 255, 255, 0.96) !important;
+        border-color: #e5e7eb !important;
+    }
+
+    html.light-theme .mobile-brand,
+    html.light-theme .mobile-hamburger-btn {
+        color: #111827 !important;
+        background: #f3f4f6 !important;
+        border-color: #d1d5db !important;
+    }
+
+    html.light-theme .mobile-brand {
+        background: transparent !important;
+        border: none !important;
+    }
+
+    html.light-theme .mobile-bottom-nav a,
+    html.light-theme .mobile-bottom-nav button {
+        color: #4b5563 !important;
+    }
+
+    html.light-theme .mobile-bottom-nav a.active,
+    html.light-theme .mobile-bottom-nav button.active {
+        color: #2F6BF2 !important;
+    }
+
+    /* Light theme: buttons, layer pills, modals, and map controls */
+    html.light-theme .layer-btn,
+    html.light-theme .filter-btn,
+    html.light-theme .map-controls-left button,
+    html.light-theme .btn-streetview,
+    html.light-theme .icon-btn,
+    html.light-theme .page-arrows button {
+        background-color: #ffffff !important;
+        border: 1px solid #d1d5db !important;
+        color: #1f2937 !important;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important;
+    }
+
+    html.light-theme .layer-btn:hover,
+    html.light-theme .map-controls-left button:hover {
+        background-color: #f3f4f6 !important;
+        border-color: #2F6BF2 !important;
+        color: #2F6BF2 !important;
+    }
+
+    html.light-theme .vehicle-list li.active-item,
+    html.light-theme .tab.active {
+        background-color: #eff6ff !important;
+        color: #1d4ed8 !important;
+        border-color: #bfdbfe !important;
+    }
+
+    html.light-theme .clock-preview,
+    html.light-theme .toggle-row {
+        background-color: #f9fafb !important;
+        border-color: #e5e7eb !important;
+        color: #111827 !important;
+    }
+
+    html.light-theme #addVehicleModal > div,
+    html.light-theme .modal-content,
+    html.light-theme .modal-box {
+        background-color: #ffffff !important;
+        border-color: #e5e7eb !important;
+        color: #111827 !important;
+    }
+
+    html.light-theme #addVehicleModal #trackerCreatedPanel > div:nth-child(2) {
+        background-color: #f9fafb !important;
+        border-color: #e5e7eb !important;
+        color: #374151 !important;
+    }
+
+    html.light-theme #addVehicleModal #trackerCreatedPanel > div:nth-child(2) div {
+        color: #111827 !important;
+    }
+
+    html.light-theme #cancelAddVehicleBtn {
+        border-color: #d1d5db !important;
+        color: #374151 !important;
+    }
+
+    html.light-theme .leaflet-control-layers {
+        background-color: #ffffff !important;
+        color: #111827 !important;
+        border-color: #d1d5db !important;
+    }
+
+    html.light-theme .search-bar,
+    html.light-theme .search-box {
+        background-color: #ffffff !important;
+        border: 1px solid #d1d5db !important;
+        color: #111827 !important;
+    }
+
+    html.light-theme .search-bar input,
+    html.light-theme .search-box input {
+        background-color: transparent !important;
+        border: none !important;
+        color: #111827 !important;
+    }
+
+    html.light-theme .notification-btn,
+    html.light-theme .notification-badge {
+        background-color: #ffffff !important;
+        border: 1px solid #d1d5db !important;
+        color: #1f2937 !important;
+    }
+
+    html.light-theme .user-profile,
+    html.light-theme .profile {
+        border-color: #e5e7eb !important;
+        color: #111827 !important;
+    }
+
+    html:not(.light-theme) .leaflet-container:not(.satellite-active) .leaflet-tile-pane {
+        filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+    }
+
+    @keyframes t25Pulse {
+        0% { transform: scale(0.9); opacity: 0.85; }
+        70% { transform: scale(2.1); opacity: 0; }
+        100% { transform: scale(2.1); opacity: 0; }
+    }
+
+    /* Strong Heavy Interactive Hover Animations */
+    .card,
+    .stat-card,
+    .metric-card,
+    .side-list-card {
+        transition: transform 0.32s cubic-bezier(0.22, 1.28, 0.36, 1), box-shadow 0.32s ease, border-color 0.25s ease !important;
+        will-change: transform;
+    }
+
+    .card:hover,
+    .stat-card:hover,
+    .metric-card:hover,
+    .side-list-card:hover {
+        transform: translateY(-8px) scale(1.02) !important;
+        border-color: #2F6BF2 !important;
+        box-shadow: 0 18px 40px rgba(47, 107, 242, 0.28), 0 0 0 1px rgba(47, 107, 242, 0.35) !important;
+    }
+
+    .action-btn,
+    .action-item,
+    .layer-btn,
+    .btn-primary,
+    .btn-success,
+    .btn-command,
+    .btn-streetview,
+    .theme-toggle-btn,
+    .mobile-add-btn,
+    .map-controls-left button {
+        transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.24s ease, border-color 0.2s ease, background-color 0.2s ease !important;
+    }
+
+    .action-btn:hover,
+    .action-item:hover,
+    .layer-btn:hover,
+    .btn-primary:hover,
+    .btn-success:hover,
+    .btn-command:hover,
+    .btn-streetview:hover,
+    .theme-toggle-btn:hover,
+    .mobile-add-btn:hover,
+    .map-controls-left button:hover {
+        transform: translateY(-4px) scale(1.04) !important;
+        box-shadow: 0 10px 26px rgba(47, 107, 242, 0.38) !important;
+    }
+
+    .action-btn:active,
+    .action-item:active,
+    .layer-btn:active,
+    .btn-primary:active,
+    .btn-success:active {
+        transform: scale(0.95) !important;
+    }
+
+    .header-actions i,
+    .notification-btn,
+    .notification-badge,
+    .user-profile,
+    .profile,
+    .profile-box {
+        transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.2s ease, border-color 0.2s ease !important;
+    }
+
+    .header-actions i:hover,
+    .notification-btn:hover,
+    .notification-badge:hover {
+        transform: scale(1.25) rotate(-6deg) !important;
+    }
+
+    .user-profile:hover,
+    .profile:hover,
+    .profile-box:hover {
+        transform: translateY(-3px) scale(1.03) !important;
+    }
+
+    table tbody tr,
+    .vehicle-list li {
+        transition: background-color 0.22s ease, transform 0.24s cubic-bezier(0.22, 1.28, 0.36, 1) !important;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    table th {
+        text-align: left !important;
+        padding: 12px 14px !important;
+        font-size: 12px !important;
+        font-weight: 600 !important;
+        letter-spacing: 0.03em;
+        border-bottom: 1px solid #212a3d !important;
+    }
+
+    table td {
+        text-align: left !important;
+        padding: 13px 14px !important;
+        font-size: 13px !important;
+        border-bottom: 1px solid #1e2638 !important;
+        vertical-align: middle !important;
+    }
+
+    table tbody tr:hover {
+        background-color: rgba(47, 107, 242, 0.14) !important;
+        transform: translateX(6px) scale(1.005) !important;
+    }
+
+    .vehicle-list li:hover {
+        transform: translateX(8px) scale(1.01) !important;
+    }
+
+    .t25-pin-wrapper > div,
+    .custom-vehicle-marker > div {
+        transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+    }
+
+    .t25-pin-wrapper:hover > div,
+    .custom-vehicle-marker:hover > div {
+        transform: translate(-50%, -50%) scale(1.28) !important;
+    }
+
+    /* Smooth Scrolling & Heavy Scroll-Reveal Animations */
+    html {
+        scroll-behavior: smooth;
+    }
+
+    .t25-reveal {
+        opacity: 0;
+        transform: translateY(48px) scale(0.92);
+        transition: opacity 0.65s cubic-bezier(0.22, 1.25, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1.25, 0.36, 1), box-shadow 0.3s ease, border-color 0.25s ease !important;
+    }
+
+    .t25-reveal.is-visible {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        .t25-reveal { opacity: 1; transform: none; transition: none !important; }
+    }
+</style>
+
+<script>
+    (function () {
+        if (localStorage.getItem('t25_theme') === 'light') {
+            document.documentElement.classList.add('light-theme');
+        }
+    })();
+</script>
+
+<aside class="sidebar">
+    <div class="sidebar-brand" style="justify-content:center; padding:18px 20px 14px !important; border-bottom:1px solid #1f293d; margin-bottom:8px;">
+        <img src="{% static 'logos/tracker logo.png' %}" alt="Basilissa Tracker" style="height:88px; max-width:200px; width:auto; object-fit:contain; border-radius:10px;">
+    </div>
+    <ul class="sidebar-menu">
+        <li class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}"><a href="{% url 'dashboard' %}"><i class="fa-solid fa-chart-pie"></i> Dashboard</a></li>
+        <li class="{% if request.resolver_match.url_name == 'liverack' %}active{% endif %}"><a href="{% url 'liverack' %}"><i class="fa-solid fa-location-dot"></i> Live Tracking</a></li>
+        <li class="{% if request.resolver_match.url_name == 'vehicles' %}active{% endif %}"><a href="{% url 'vehicles' %}"><i class="fa-solid fa-car"></i> Vehicles</a></li>
+        <li class="{% if request.resolver_match.url_name == 'drivers' %}active{% endif %}"><a href="{% url 'drivers' %}"><i class="fa-solid fa-users"></i> Drivers</a></li>
+        <li class="{% if request.resolver_match.url_name == 'trips' %}active{% endif %}"><a href="{% url 'trips' %}"><i class="fa-solid fa-route"></i> Trips</a></li>
+        <li class="{% if request.resolver_match.url_name == 'geofences' %}active{% endif %}"><a href="{% url 'geofences' %}"><i class="fa-solid fa-draw-polygon"></i> Geofences</a></li>
+        <li class="{% if request.resolver_match.url_name == 'alerts' %}active{% endif %}"><a href="{% url 'alerts' %}"><i class="fa-solid fa-bell"></i> Alerts</a></li>
+        <li class="{% if request.resolver_match.url_name == 'reports' %}active{% endif %}"><a href="{% url 'reports' %}"><i class="fa-solid fa-file-invoice"></i> Reports</a></li>
+        <li class="{% if request.resolver_match.url_name == 'maintenance' %}active{% endif %}"><a href="{% url 'maintenance' %}"><i class="fa-solid fa-screwdriver-wrench"></i> Maintenance</a></li>
+        <li class="{% if request.resolver_match.url_name == 'fuel_monitoring' %}active{% endif %}"><a href="{% url 'fuel_monitoring' %}"><i class="fa-solid fa-gas-pump"></i> Fuel Monitoring</a></li>
+        <li class="{% if request.resolver_match.url_name == 'device_management' %}active{% endif %}"><a href="{% url 'device_management' %}"><i class="fa-solid fa-sliders"></i> Device Management</a></li>
+        <li class="{% if request.resolver_match.url_name == 'users' %}active{% endif %}"><a href="{% url 'users' %}"><i class="fa-solid fa-user-gear"></i> Users &amp; Roles</a></li>
+        <li class="{% if request.resolver_match.url_name == 'settings' %}active{% endif %}"><a href="{% url 'settings' %}"><i class="fa-solid fa-gear"></i> Settings</a></li>
+    </ul>
+    <div class="sidebar-footer">
+        <button type="button" class="theme-toggle-btn" id="sidebarThemeToggleBtn">
+            <span><i class="fa-solid fa-circle-half-stroke"></i> <span id="sidebarThemeLabel">Light Mode</span></span>
+            <i class="fa-solid fa-sun" id="sidebarThemeIcon"></i>
+        </button>
+        <a href="{% url 'logout' %}" class="logout-btn"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+    </div>
+</aside>
+{% include 'gpsAd/_edit_modal.html' %}
+
+<script>
+    (function () {
+        function syncThemeLabels() {
+            const isLight = document.documentElement.classList.contains('light-theme');
+            const label = document.getElementById('sidebarThemeLabel');
+            const icon = document.getElementById('sidebarThemeIcon');
+            const mobIcon = document.getElementById('mobileThemeIcon');
+            if (label) label.textContent = isLight ? 'Dark Mode' : 'Light Mode';
+            if (icon) icon.className = isLight ? 'fa-solid fa-moon' : 'fa-solid fa-sun';
+            if (mobIcon) mobIcon.className = isLight ? 'fa-solid fa-moon' : 'fa-solid fa-sun';
+        }
+
+        window.toggleT25Theme = function () {
+            const isLight = document.documentElement.classList.toggle('light-theme');
+            localStorage.setItem('t25_theme', isLight ? 'light' : 'dark');
+            syncThemeLabels();
+        };
+
+        const btn = document.getElementById('sidebarThemeToggleBtn');
+        if (btn) btn.addEventListener('click', window.toggleT25Theme);
+        syncThemeLabels();
+
+        // Global live alert badge + push-notification watcher across all screens
+        async function syncGlobalAlertsAndPush() {
+            try {
+                const res = await fetch('/api/alerts/');
+                if (!res.ok) return;
+                const data = await res.json();
+                const unresolved = (data.alerts || []).filter(a => !a.is_resolved);
+                const count = unresolved.length;
+
+                document.querySelectorAll('.notification-btn .badge, .notification-badge .badge').forEach(badge => {
+                    badge.textContent = count;
+                    badge.style.display = count > 0 ? 'inline-flex' : 'none';
+                });
+
+                if (('Notification' in window) && Notification.permission === 'granted' && localStorage.getItem('t25_push_enabled') === 'true' && count > 0) {
+                    const latest = unresolved[0];
+                    const lastNotifiedId = Number(localStorage.getItem('t25_last_alert_id') || 0);
+                    if (latest.id > lastNotifiedId) {
+                        localStorage.setItem('t25_last_alert_id', String(latest.id));
+                        new Notification(`T25 Tracker: ${latest.title}`, { body: latest.message });
+                    }
+                }
+            } catch (_) {}
+        }
+        syncGlobalAlertsAndPush();
+        setInterval(syncGlobalAlertsAndPush, 15000);
+
+        // Wire header bells, profile boxes, and top search bars globally after DOM is ready
+        function wireHeaderControls() {
+            document.querySelectorAll('.notification-btn, .notification-badge').forEach(el => {
+                el.style.cursor = 'pointer';
+                el.addEventListener('click', () => { window.location.href = "{% url 'alerts' %}"; });
+            });
+            document.querySelectorAll('.user-profile, .profile, .profile-box').forEach(el => {
+                el.style.cursor = 'pointer';
+                el.addEventListener('click', () => { window.location.href = "{% url 'settings' %}"; });
+            });
+            document.querySelectorAll('.search-bar input, .search-box input').forEach(inp => {
+                inp.addEventListener('input', () => {
+                    const sideSearch = document.getElementById('vehicleSearchInput');
+                    if (sideSearch) {
+                        sideSearch.value = inp.value;
+                        sideSearch.dispatchEvent(new Event('input'));
+                        return;
+                    }
+                    const q = inp.value.toLowerCase().trim();
+                    document.querySelectorAll('table tbody tr').forEach(tr => {
+                        tr.style.display = !q || tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+                    });
+                });
+            });
+
+            // Heavy Scroll-reveal animations via IntersectionObserver (re-triggers on scroll)
+            const revealTargets = document.querySelectorAll('.main-content .card, .main-content .stat-card, .main-content .metric-card, .main-content .side-list-card');
+            if ('IntersectionObserver' in window && revealTargets.length > 0) {
+                const io = new IntersectionObserver((entries) => {
+                    entries.forEach((entry, idx) => {
+                        if (entry.isIntersecting) {
+                            entry.target.style.transitionDelay = `${Math.min(idx * 55, 260)}ms`;
+                            entry.target.classList.add('is-visible');
+                            setTimeout(() => { entry.target.style.transitionDelay = '0ms'; }, 700);
+                        } else {
+                            entry.target.classList.remove('is-visible');
+                        }
+                    });
+                }, { threshold: 0.05 });
+
+                revealTargets.forEach((el, idx) => {
+                    el.classList.add('t25-reveal');
+                    const rect = el.getBoundingClientRect();
+                    if (rect.top < window.innerHeight) {
+                        setTimeout(() => el.classList.add('is-visible'), Math.min(idx * 50, 300));
+                    }
+                    io.observe(el);
+                });
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', wireHeaderControls);
+        } else {
+            wireHeaderControls();
+        }
+    })();
+</script>
