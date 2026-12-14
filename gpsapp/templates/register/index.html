@@ -1,418 +1,405 @@
- {% load static %}
-
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Basilissa Tracker - Sign In</title>
+    <title>Basilissa Tracker - Log In</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         }
 
-        body {
-            background: radial-gradient(circle at top, #0f2447 0%, #070b12 60%, #04060a 100%);
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            color: #fdfaf2;
-            position: relative;
-            overflow-x: hidden;
-        }
-
-        /* Subtle yellow/blue dot texture */
-        body::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
+        html, body {
             height: 100%;
-            background-image: radial-gradient(rgba(250, 204, 21, 0.08) 1px, transparent 0);
-            background-size: 26px 26px;
-            pointer-events: none;
+            background: #fdfaf2;
+            color: #0b0f17;
         }
 
-        .login-container {
+        .login-layout {
+            display: flex;
+            min-height: 100vh;
             width: 100%;
-            max-width: 520px;
-            padding: 40px 35px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            position: relative;
-            z-index: 1;
         }
 
-        /* Logo Area */
-        .logo-section {
+        /* Left Brand Sidebar */
+        .brand-panel {
+            width: 28%;
+            min-width: 280px;
+            max-width: 420px;
+            background: linear-gradient(160deg, #0f2447 0%, #192074 100%);
+            border-right: 4px solid #facc15;
             display: flex;
-            flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 10px;
-            margin-bottom: 22px;
+            padding: 40px 24px;
+            flex-shrink: 0;
         }
 
         .brand-logo-img {
-            max-height: 84px;
             max-width: 240px;
+            max-height: 110px;
             width: auto;
             height: auto;
             object-fit: contain;
-            border-radius: 12px;
-            filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.45));
+            display: block;
+            user-select: none;
         }
 
-        .login-error {
-            background: rgba(239, 68, 68, 0.15);
-            border: 1px solid rgba(239, 68, 68, 0.4);
-            color: #fca5a5;
-            padding: 10px 12px;
-            border-radius: 8px;
-            font-size: 13px;
-            margin-bottom: 16px;
-            text-align: center;
-        }
-
-        @media (max-width: 560px) {
-            .login-container { padding: 24px 16px 64px; }
-            .login-card { padding: 22px; }
-            .social-signin { grid-template-columns: 1fr; }
-            .footer-text { flex-direction: column; align-items: center; gap: 4px; position: static; margin-top: 16px; }
-        }
-
-        .title-section {
-            text-align: center;
-            margin-bottom: 30px;
-        }
-
-        .title-section h2 {
-            font-size: 22px;
-            font-weight: 700;
-            letter-spacing: 1px;
-            margin-bottom: 6px;
-            color: #facc15;
-        }
-
-        .title-section p {
-            color: #e7e1d3;
-            font-size: 14px;
-        }
-
-        /* Creamy White Card with Yellow & Blue accents and Black text */
-        .login-card {
-            background: #fdfaf2;
-            border: 2px solid #facc15;
-            border-radius: 14px;
-            width: 100%;
-            padding: 32px;
-            box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65), 0 0 0 4px rgba(29, 78, 216, 0.18);
-            color: #0b0f17;
-        }
-
-        /* Form Controls */
-        .form-group {
-            margin-bottom: 20px;
-            position: relative;
-        }
-
-        .form-label {
-            display: flex;
-            justify-content: space-between;
-            font-size: 13px;
-            font-weight: 600;
-            color: #0b0f17;
-            margin-bottom: 8px;
-        }
-
-        .form-label .optional {
-            color: #4b5563;
-            font-size: 12px;
-        }
-
-        .input-wrapper {
-            position: relative;
-            display: flex;
-            align-items: center;
-        }
-
-        .input-wrapper i.input-icon {
-            position: absolute;
-            left: 14px;
-            color: #1d4ed8;
-            font-size: 16px;
-        }
-
-        .input-wrapper i.toggle-password {
-            position: absolute;
-            right: 14px;
-            color: #4b5563;
-            cursor: pointer;
-            font-size: 16px;
-        }
-
-        .form-input {
-            width: 100%;
-            background: #ffffff;
-            border: 1.5px solid #d6cfc2;
-            border-radius: 8px;
-            padding: 12px 14px 12px 42px;
-            color: #0b0f17;
-            font-size: 14px;
-            outline: none;
-            transition: border-color 0.2s, box-shadow 0.2s;
-        }
-
-        .form-input:focus {
-            border-color: #1d4ed8;
-            box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15);
-        }
-
-        /* Utilities row (Remember me & Forgot password) */
-        .form-utils {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 13px;
-            margin-bottom: 24px;
-        }
-
-        .remember-me {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            color: #1f2937;
-            cursor: pointer;
-        }
-
-        .remember-me input {
-            accent-color: #1d4ed8;
-            cursor: pointer;
-        }
-
-        .forgot-password {
-            color: #1d4ed8;
-            font-weight: 600;
-            text-decoration: none;
-            transition: color 0.2s;
-        }
-
-        .forgot-password:hover {
-            color: #1e40af;
-        }
-
-        /* Sign In Button */
-        .btn-sign-in {
-            width: 100%;
-            background: linear-gradient(135deg, #facc15 0%, #eab308 100%);
-            color: #0b0f17;
-            border: 1px solid #ca8a04;
-            border-radius: 8px;
-            padding: 14px;
-            font-size: 15px;
-            font-weight: 700;
-            letter-spacing: 0.6px;
-            cursor: pointer;
-            transition: transform 0.18s, box-shadow 0.2s;
-            box-shadow: 0 6px 18px rgba(234, 179, 8, 0.35);
-            margin-bottom: 24px;
-        }
-
-        .btn-sign-in:hover {
-            transform: translateY(-1px);
-            box-shadow: 0 8px 22px rgba(29, 78, 216, 0.28);
-        }
-
-        /* Divider */
-        .divider {
-            display: flex;
-            align-items: center;
-            text-align: center;
-            color: #4b5563;
-            font-size: 11px;
-            font-weight: 600;
-            letter-spacing: 1px;
-            margin-bottom: 18px;
-        }
-
-        .divider::before, .divider::after {
-            content: '';
+        /* Right Form Panel */
+        .form-panel {
             flex: 1;
-            border-bottom: 1px dashed #d6cfc2;
+            background: #fdfaf2;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            min-width: 0;
         }
 
-        .divider:not(:empty)::before {
-            margin-right: .5em;
+        /* Top-right utility controls */
+        .top-controls {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 14px;
+            padding: 18px 24px;
         }
 
-        .divider:not(:empty)::after {
-            margin-left: .5em;
+        .qr-btn {
+            background: transparent;
+            border: none;
+            color: #1d4ed8;
+            font-size: 18px;
+            width: 34px;
+            height: 34px;
+            border-radius: 4px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.15s;
         }
 
-        /* Social buttons row */
-        .social-signin {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 15px;
+        .qr-btn:hover {
+            background-color: rgba(29, 78, 216, 0.1);
         }
 
-        .btn-social {
-            background: #0b0f17;
-            border: 1px solid #1d4ed8;
-            border-radius: 8px;
-            color: #fdfaf2;
-            padding: 12px;
-            font-size: 13px;
-            font-weight: 600;
+        .lang-select-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            border: 1px solid #d6cfc2;
+            border-radius: 4px;
+            background: #ffffff;
+            padding: 0 10px;
+            height: 36px;
+            gap: 8px;
+            cursor: pointer;
+        }
+
+        .lang-select-wrap:hover {
+            border-color: #1d4ed8;
+        }
+
+        .lang-flag {
+            width: 18px;
+            height: 13px;
+            border-radius: 1px;
+            flex-shrink: 0;
+            display: block;
+        }
+
+        .lang-select {
+            appearance: none;
+            -webkit-appearance: none;
+            border: none;
+            background: transparent;
+            font-size: 14px;
+            color: #212121;
+            padding-right: 18px;
+            cursor: pointer;
+            outline: none;
+        }
+
+        .lang-chevron {
+            position: absolute;
+            right: 10px;
+            font-size: 11px;
+            color: #616161;
+            pointer-events: none;
+        }
+
+        /* Centered Form Container */
+        .form-center {
+            flex: 1;
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 10px;
-            cursor: pointer;
-            transition: background 0.2s, border-color 0.2s;
+            padding: 24px 24px 72px;
         }
 
-        .btn-social:hover {
-            background: #1d4ed8;
-            border-color: #facc15;
-        }
-
-        .btn-social img {
-            width: 16px;
-            height: 16px;
-        }
-
-        /* Footer Copyright styles */
-        .footer-text {
-            position: absolute;
-            bottom: 20px;
+        .login-box {
             width: 100%;
-            display: flex;
-            justify-content: space-between;
-            padding: 0 30px;
-            font-size: 11px;
-            color: #4a5d73;
+            max-width: 360px;
+        }
+
+        .login-error {
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #b91c1c;
+            padding: 10px 14px;
+            border-radius: 4px;
+            font-size: 13px;
+            margin-bottom: 18px;
+            text-align: center;
+        }
+
+        /* Material Outlined Floating Input */
+        .mui-field {
+            position: relative;
+            margin-bottom: 18px;
+        }
+
+        .mui-input {
+            width: 100%;
+            height: 50px;
+            padding: 14px 14px;
+            font-size: 15px;
+            color: #0b0f17;
+            background: #ffffff;
+            border: 1.5px solid #d6cfc2;
+            border-radius: 4px;
+            outline: none;
+            transition: border-color 0.15s ease;
+        }
+
+        .mui-input.has-trailing {
+            padding-right: 44px;
+        }
+
+        .mui-input:hover:not(:focus) {
+            border-color: #94a3b8;
+        }
+
+        .mui-input:focus {
+            border: 2px solid #1d4ed8;
+            padding: 13px 13px;
+        }
+
+        .mui-input.has-trailing:focus {
+            padding-right: 43px;
+        }
+
+        .mui-label {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: #ffffff;
+            padding: 0 5px;
+            font-size: 15px;
+            color: #64748b;
             pointer-events: none;
+            transition: top 0.15s ease, font-size 0.15s ease, color 0.15s ease, transform 0.15s ease;
+        }
+
+        .mui-input:focus + .mui-label,
+        .mui-input:not(:placeholder-shown) + .mui-label {
+            top: 0;
+            transform: translateY(-50%);
+            font-size: 12px;
+            background: linear-gradient(to bottom, #fdfaf2 50%, #ffffff 50%);
+        }
+
+        .mui-input:focus + .mui-label {
+            color: #1d4ed8;
+            font-weight: 500;
+        }
+
+        .toggle-password {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: transparent;
+            border: none;
+            color: #64748b;
+            font-size: 16px;
+            cursor: pointer;
+            padding: 4px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .toggle-password:hover {
+            color: #1d4ed8;
+        }
+
+        /* Submit Button */
+        .btn-login {
+            width: 100%;
+            height: 44px;
+            margin-top: 4px;
+            border: 1px solid #d6cfc2;
+            border-radius: 4px;
+            background-color: #ebe4d6;
+            color: #6b7280;
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 0.7px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .btn-login.is-ready {
+            background: linear-gradient(135deg, #facc15 0%, #eab308 100%);
+            border-color: #ca8a04;
+            color: #0b0f17;
+            box-shadow: 0 4px 12px rgba(234, 179, 8, 0.35);
+        }
+
+        .btn-login.is-ready:hover {
+            box-shadow: 0 6px 16px rgba(29, 78, 216, 0.25);
+        }
+
+        /* Responsive Mobile Stacking */
+        @media (max-width: 768px) {
+            .login-layout {
+                flex-direction: column;
+            }
+
+            .brand-panel {
+                width: 100%;
+                max-width: none;
+                min-width: 0;
+                border-right: none;
+                border-bottom: 4px solid #facc15;
+                padding: 36px 20px;
+            }
+
+            .brand-logo-img {
+                max-width: 200px;
+                max-height: 84px;
+            }
+
+            .form-center {
+                padding: 32px 20px 48px;
+            }
         }
     </style>
 </head>
 <body>
-
-    <div class="login-container">
-        <div class="logo-section">
+    <div class="login-layout">
+        <!-- Left Navy Brand Panel -->
+        <aside class="brand-panel">
             <img src="{% static 'logos/tracker logo.png' %}" alt="Basilissa Tracker Logo" class="brand-logo-img">
-        </div>
+        </aside>
 
-        <div class="title-section">
-            <h2>SIGN IN TO YOUR ACCOUNT</h2>
-            <p>Access the Fleet Management Portal</p>
-        </div>
-
-        <div class="login-card">
-            {% if error %}
-            <div class="login-error">{{ error }}</div>
-            {% endif %}
-
-            <form method="POST" action="{% url 'login' %}">
-                {% csrf_token %}
-
-                <div class="form-group">
-                    <div class="form-label">
-                        <span>Username or Email</span>
-                    </div>
-                    <div class="input-wrapper">
-                        <i class="fa-solid fa-user input-icon"></i>
-                        <input
-                            type="text"
-                            class="form-input"
-                            name="username"
-                            placeholder="Username or Email"
-                            required
-                        >
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <div class="form-label">
-                        <span>Password</span>
-                    </div>
-                    <div class="input-wrapper">
-                        <i class="fa-solid fa-lock input-icon"></i>
-                        <input
-                            type="password"
-                            class="form-input"
-                            name="password"
-                            placeholder="Password"
-                            required
-                        >
-                        <i class="fa-solid fa-eye-slash toggle-password"></i>
-                    </div>
-                </div>
-
-                <div class="form-utils">
-                    <label class="remember-me">
-                        <input type="checkbox" name="remember_me">
-                        Remember me on this device
-                    </label>
-
-                    <a href="" class="forgot-password">
-                        Forgot Password?
-                    </a>
-                </div>
-
-                <button type="submit" class="btn-sign-in">
-                    SIGN IN
+        <!-- Right White Login Panel -->
+        <main class="form-panel">
+            <div class="top-controls">
+                <button type="button" class="qr-btn" title="Mobile App QR">
+                    <i class="fa-solid fa-qrcode"></i>
                 </button>
-            </form>
 
-            <div class="divider">OR SIGN IN WITH</div>
-
-            <div class="social-signin">
-                <button class="btn-social">
-                    <img src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_\"G\"_Logo.svg" alt="Google">
-                    Google
-                </button>
-                <button class="btn-social">
-                    <img src="https://upload.wikimedia.org/wikipedia/commons/4/44/Microsoft_logo_%282012%29.svg" alt="Microsoft">
-                    Microsoft Azure
-                </button>
+                <label class="lang-select-wrap" aria-label="Language">
+                    <svg class="lang-flag" viewBox="0 0 24 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <rect width="24" height="16" fill="#ffffff"/>
+                        <rect width="24" height="2" y="0" fill="#b22234"/>
+                        <rect width="24" height="2" y="4" fill="#b22234"/>
+                        <rect width="24" height="2" y="8" fill="#b22234"/>
+                        <rect width="24" height="2" y="12" fill="#b22234"/>
+                        <rect width="10" height="9" fill="#3c3b6e"/>
+                    </svg>
+                    <select class="lang-select" id="langSelect">
+                        <option value="en" selected>English</option>
+                        <option value="fr">Français</option>
+                        <option value="es">Español</option>
+                    </select>
+                    <i class="fa-solid fa-caret-down lang-chevron"></i>
+                </label>
             </div>
 
-        </div>
-    </div>
+            <div class="form-center">
+                <div class="login-box">
+                    {% if error %}
+                    <div class="login-error">{{ error }}</div>
+                    {% endif %}
 
-    <div class="footer-text">
-        <span>© 2026 Basilissa Tracker System. All rights reserved.</span>
-        <span>Version 1.0.0</span>
+                    <form method="POST" action="{% url 'login' %}" id="loginForm">
+                        {% csrf_token %}
+
+                        <div class="mui-field">
+                            <input
+                                type="text"
+                                id="usernameInput"
+                                name="username"
+                                class="mui-input"
+                                placeholder=" "
+                                autocomplete="username"
+                                required
+                            >
+                            <label for="usernameInput" class="mui-label">Email *</label>
+                        </div>
+
+                        <div class="mui-field">
+                            <input
+                                type="password"
+                                id="passwordInput"
+                                name="password"
+                                class="mui-input has-trailing"
+                                placeholder=" "
+                                autocomplete="current-password"
+                                required
+                            >
+                            <label for="passwordInput" class="mui-label">Password *</label>
+                            <button type="button" class="toggle-password" id="togglePassword" aria-label="Show password">
+                                <i class="fa-solid fa-eye"></i>
+                            </button>
+                        </div>
+
+                        <button type="submit" class="btn-login" id="loginBtn">LOG IN</button>
+                    </form>
+                </div>
+            </div>
+        </main>
     </div>
 
     <script>
-        document.querySelectorAll('.toggle-password').forEach(icon => {
-            icon.style.cursor = 'pointer';
-            icon.addEventListener('click', () => {
-                const input = icon.parentElement.querySelector('input');
-                if (!input) return;
-                const isPw = input.type === 'password';
-                input.type = isPw ? 'text' : 'password';
-                icon.classList.toggle('fa-eye', isPw);
-                icon.classList.toggle('fa-eye-slash', !isPw);
+        (function () {
+            const usernameInput = document.getElementById('usernameInput');
+            const passwordInput = document.getElementById('passwordInput');
+            const loginBtn = document.getElementById('loginBtn');
+            const togglePassword = document.getElementById('togglePassword');
+
+            function updateButtonState() {
+                const ready = usernameInput.value.trim().length > 0 && passwordInput.value.length > 0;
+                loginBtn.classList.toggle('is-ready', ready);
+            }
+
+            usernameInput.addEventListener('input', updateButtonState);
+            passwordInput.addEventListener('input', updateButtonState);
+
+            togglePassword.addEventListener('click', function () {
+                const isPassword = passwordInput.type === 'password';
+                passwordInput.type = isPassword ? 'text' : 'password';
+                const icon = togglePassword.querySelector('i');
+                icon.classList.toggle('fa-eye', !isPassword);
+                icon.classList.toggle('fa-eye-slash', isPassword);
+                togglePassword.setAttribute('aria-label', isPassword ? 'Hide password' : 'Show password');
             });
-        });
+
+            updateButtonState();
+        })();
     </script>
 </body>
 </html>
-
-
-
-
-
-
-
-

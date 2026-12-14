@@ -16,6 +16,12 @@ from pathlib import Path
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+try:
+    from dotenv import load_dotenv
+    load_dotenv(BASE_DIR / '.env')
+except ImportError:
+    pass
+
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.0/howto/deployment/checklist/
@@ -78,6 +84,12 @@ WSGI_APPLICATION = 'GPS.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.0/ref/settings/#databases
 
+_DB_PORT = os.getenv('DB_PORT', '5432')
+_DISABLE_SERVER_SIDE_CURSORS = os.getenv(
+    'DB_DISABLE_SERVER_SIDE_CURSORS',
+    'true' if _DB_PORT == '6543' else 'false',
+).lower() in ('1', 'true', 'yes')
+
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
@@ -99,8 +111,6 @@ DATABASES = {
             'keepalives_interval': 10,
             'keepalives_count': 5,
         },
-        "CONN_MAX_AGE": 60, 
-        "CONN_HEALTH_CHECKS": True,
     }
 }
 
