@@ -16,7 +16,14 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from .models import Account, Alert, Geofence, MaintenanceRecord, TelemetryRecord, Vehicle
-from .services import evaluate_fleet_alerts, register_device_on_own_server, save_avl_records, sync_from_own_server
+from .services import (
+    delete_device_on_own_server,
+    evaluate_fleet_alerts,
+    register_device_on_own_server,
+    save_avl_records,
+    send_tracking_ping_to_own_server,
+    sync_from_own_server,
+)
 from .teltonika import AVLRecord, build_codec8_packet
 
 
@@ -370,8 +377,21 @@ def api_test_vehicle_ping(request, vehicle_id):
                 if len(resp) != 4 or struct.unpack('>I', resp)[0] < 1:
                     return JsonResponse({'error': 'TCP server did not acknowledge AVL packet'}, status=502)
         except OSError:
-            # Fallback if running under a test client or without the background TCP port bound
-            via = 'direct'
+            # Fallback to Railway own_server HTTP API, then direct local save
+            pinged = send_tracking_ping_to_own_server(
+                vehicle.imei,
+                {
+                    'lat': rec.latitude,
+                    'lng': rec.longitude,
+                    'speed': rec.speed,
+                    'heading': rec.angle,
+                    'altitude': rec.altitude,
+                    'recordedAt': rec.timestamp.isoformat(),
+                    'name': vehicle.name or vehicle.plate_number,
+                    'type': 'teltonika',
+                },
+            )
+            via = 'own_server' if pinged else 'direct'
             save_avl_records(vehicle, [rec])
 
     return JsonResponse({
@@ -872,6 +892,9 @@ def api_update_vehicle(request, vehicle_id):
     except IntegrityError:
         return JsonResponse({'error': 'Plate number or IMEI already exists.'}, status=409)
 
+    if 'test' not in sys.argv:
+        register_device_on_own_server(imei=vehicle.imei, name=vehicle.name or vehicle.plate_number)
+
     evaluate_fleet_alerts()
     return JsonResponse({'status': 'ok', 'id': vehicle.id, 'plate_number': vehicle.plate_number})
 
@@ -880,7 +903,10 @@ def api_update_vehicle(request, vehicle_id):
 @require_POST
 def api_delete_vehicle(request, vehicle_id):
     vehicle = get_object_or_404(Vehicle, pk=vehicle_id)
+    imei = vehicle.imei
     vehicle.delete()
+    if 'test' not in sys.argv:
+        delete_device_on_own_server(imei)
     return JsonResponse({'status': 'ok'})
 
 

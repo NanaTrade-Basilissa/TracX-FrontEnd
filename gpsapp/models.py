@@ -1,3 +1,4 @@
+import os
 from datetime import timedelta
 
 from django.contrib.auth.models import AbstractUser, Group
@@ -66,7 +67,8 @@ class Vehicle(models.Model):
     def is_online(self):
         if not self.last_seen:
             return False
-        return (timezone.now() - self.last_seen) <= timedelta(seconds=60)
+        timeout_secs = int(os.environ.get('ONLINE_TIMEOUT_SECONDS', '900'))
+        return (timezone.now() - self.last_seen) <= timedelta(seconds=timeout_secs)
 
     def __str__(self):
         return f"{self.plate_number} ({self.imei})"

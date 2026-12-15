@@ -34,6 +34,19 @@ DEBUG = True
 
 ALLOWED_HOSTS = ["*"]
 
+_EXTRA_CSRF_ORIGINS = [
+    origin.strip().rstrip('/')
+    for origin in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origin.strip()
+]
+CSRF_TRUSTED_ORIGINS = [
+    'https://trac-x-front-end-nine.vercel.app',
+    'https://*.vercel.app',
+    'http://127.0.0.1:8000',
+    'http://localhost:8000',
+    *_EXTRA_CSRF_ORIGINS,
+]
+
 AUTH_USER_MODEL = 'gpsapp.Account'
 
 # Application definition

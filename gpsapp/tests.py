@@ -1,12 +1,15 @@
 import json
+import os
 import struct
-from datetime import datetime, timezone as dt_timezone
+from datetime import datetime, timedelta, timezone as dt_timezone
+from unittest.mock import patch
 
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from gpsapp.models import Account, Alert, Geofence, MaintenanceRecord, TelemetryRecord, Vehicle
-from gpsapp.services import save_avl_records
+from gpsapp.services import _parse_iso_dt, save_avl_records, sync_from_own_server
 from gpsapp.teltonika import AVLRecord, build_codec8_packet, parse_avl_packet, parse_imei_packet
 
 
@@ -263,3 +266,100 @@ class LiveTrackingAPITests(TestCase):
         self.assertEqual(self.client.post(reverse('api_delete_geofence', args=[g.id])).status_code, 200)
         self.assertEqual(self.client.post(reverse('api_delete_user', args=[u.id])).status_code, 200)
         self.assertEqual(self.client.post(reverse('api_delete_vehicle', args=[v.id])).status_code, 200)
+
+
+class OwnServerSyncTests(TestCase):
+    def test_parse_iso_dt_none_and_sync_status_behavior(self):
+        self.assertIsNone(_parse_iso_dt(None))
+        self.assertIsNone(_parse_iso_dt(''))
+        self.assertIsNone(_parse_iso_dt('not-a-timestamp'))
+
+        never_seen_vehicle = Vehicle.objects.create(
+            plate_number='GT-0001-26',
+            name='Never Seen',
+            imei='353742374600001',
+        )
+        active_vehicle = Vehicle.objects.create(
+            plate_number='GT-0002-26',
+            name='Active Truck',
+            imei='353742374600002',
+        )
+
+        now = timezone.now()
+        ten_mins_ago = (now - timedelta(minutes=10)).isoformat()
+        twenty_mins_ago = (now - timedelta(minutes=20)).isoformat()
+
+        mock_payload = {
+            'count': 2,
+            'devices': [
+                {
+                    'id': never_seen_vehicle.imei,
+                    'status': 'offline',
+                    'lastSeenAt': None,
+                    'lastLocation': None,
+                    'telemetry': None,
+                    'updatedAt': now.isoformat(),
+                },
+                {
+                    'id': active_vehicle.imei,
+                    'status': 'online',
+                    'lastSeenAt': ten_mins_ago,
+                    'lastLocation': {
+                        'lat': 5.7387133,
+                        'lng': 0.0319383,
+                        'speed': 0,
+                        'heading': 0,
+                        'seenAt': twenty_mins_ago,
+                    },
+                    'telemetry': {
+                        'satellites': 8,
+                        'ignition': False,
+                        'batteryVoltageMv': 3621,
+                        'externalVoltageMv': 23494,
+                        'io': {'16': 7396866, '21': 3},
+                    },
+                    'updatedAt': ten_mins_ago,
+                },
+            ],
+        }
+
+        class FakeResp:
+            def __init__(self, payload):
+                self._raw = json.dumps(payload).encode('utf-8')
+
+            def read(self):
+                return self._raw
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+        with patch('gpsapp.services.urllib.request.urlopen', return_value=FakeResp(mock_payload)):
+            synced = sync_from_own_server()
+
+        self.assertEqual(synced, 2)
+        never_seen_vehicle.refresh_from_db()
+        active_vehicle.refresh_from_db()
+
+        self.assertIsNone(never_seen_vehicle.last_seen)
+        self.assertFalse(never_seen_vehicle.is_online)
+
+        self.assertTrue(active_vehicle.is_online)
+        self.assertEqual(active_vehicle.last_satellites, 8)
+        self.assertEqual(active_vehicle.telemetry_records.first().io_data, {'16': 7396866, '21': 3})
+
+        # Now update IO telemetry without a newer GPS timestamp and ensure TelemetryRecord updates
+        mock_payload['devices'][1]['telemetry']['satellites'] = 0
+        mock_payload['devices'][1]['telemetry']['io'] = {'16': 7396900, '21': 4}
+        with patch('gpsapp.services.urllib.request.urlopen', return_value=FakeResp(mock_payload)):
+            sync_from_own_server()
+
+        active_vehicle.refresh_from_db()
+        self.assertEqual(active_vehicle.last_satellites, 0)
+        self.assertEqual(active_vehicle.telemetry_records.first().io_data, {'16': 7396900, '21': 4})
+
+        # Verify ONLINE_TIMEOUT_SECONDS controls is_online
+        with patch.dict(os.environ, {'ONLINE_TIMEOUT_SECONDS': '300'}):
+            self.assertFalse(active_vehicle.is_online)

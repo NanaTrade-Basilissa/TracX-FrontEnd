@@ -204,14 +204,14 @@ def start_teltonika_listener_background(host: str = '0.0.0.0', port: int = 5027,
         return True
 
 
-def _parse_iso_dt(value: str | None) -> datetime:
+def _parse_iso_dt(value: str | None) -> datetime | None:
     if not value:
-        return timezone.now()
+        return None
     try:
         dt = datetime.fromisoformat(value.replace('Z', '+00:00'))
         return dt if dt.tzinfo else dt.replace(tzinfo=dt_timezone.utc)
     except ValueError:
-        return timezone.now()
+        return None
 
 
 DEFAULT_OWN_SERVER_URL = 'https://nanatrade-tracx-production.up.railway.app'
@@ -246,6 +246,39 @@ def register_device_on_own_server(imei: str, name: str) -> None:
         logger.debug("Could not register device %s on own_server: %s", imei, exc)
 
 
+def delete_device_on_own_server(imei: str) -> None:
+    """Remove a vehicle's IMEI from the Node.js own_server REST API."""
+    base_url = _own_server_url()
+    req = urllib.request.Request(
+        f"{base_url}/api/devices/{imei}",
+        headers=_own_server_headers(),
+        method='DELETE',
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=4):
+            pass
+    except Exception as exc:
+        logger.debug("Could not delete device %s on own_server: %s", imei, exc)
+
+
+def send_tracking_ping_to_own_server(imei: str, payload: dict) -> bool:
+    """Forward a location ping to the Node.js own_server REST API."""
+    base_url = _own_server_url()
+    body = json.dumps(payload).encode('utf-8')
+    req = urllib.request.Request(
+        f"{base_url}/api/tracking/{imei}",
+        data=body,
+        headers=_own_server_headers(),
+        method='POST',
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            return 200 <= resp.status < 300
+    except Exception as exc:
+        logger.debug("Could not send tracking ping for %s to own_server: %s", imei, exc)
+        return False
+
+
 def sync_from_own_server() -> int:
     """
     Pull live device telemetry from own_server (/api/devices)
@@ -274,8 +307,8 @@ def sync_from_own_server() -> int:
         lat = loc.get('lat')
         lng = loc.get('lng')
 
-        updated_at = _parse_iso_dt(dev.get('updatedAt') or loc.get('seenAt'))
-        seen_at = _parse_iso_dt(loc.get('seenAt') or dev.get('updatedAt'))
+        seen_at = _parse_iso_dt(dev.get('lastSeenAt') or loc.get('seenAt'))
+        updated_at = _parse_iso_dt(dev.get('updatedAt'))
 
         if lat is not None and lng is not None:
             vehicle.last_latitude = float(lat)
@@ -298,7 +331,11 @@ def sync_from_own_server() -> int:
         if ext_mv is not None:
             vehicle.external_voltage = round(float(ext_mv) / 1000.0, 2)
 
-        vehicle.last_seen = updated_at if dev.get('status') == 'online' else seen_at
+        if dev.get('status') == 'online' and (seen_at or updated_at):
+            vehicle.last_seen = seen_at or updated_at
+        elif seen_at is not None:
+            vehicle.last_seen = seen_at
+
         vehicle.save(
             update_fields=[
                 'last_latitude',
@@ -314,8 +351,9 @@ def sync_from_own_server() -> int:
             ]
         )
 
-        if lat is not None and lng is not None:
-            latest_rec = vehicle.telemetry_records.first()
+        latest_rec = vehicle.telemetry_records.first()
+        io_payload = tel.get('io')
+        if lat is not None and lng is not None and seen_at is not None:
             if latest_rec is None or latest_rec.timestamp < seen_at:
                 TelemetryRecord.objects.create(
                     vehicle=vehicle,
@@ -329,8 +367,38 @@ def sync_from_own_server() -> int:
                     battery_voltage=vehicle.battery_voltage,
                     external_voltage=vehicle.external_voltage,
                     priority=int(tel.get('priority') or 0),
-                    io_data=tel.get('io') or {},
+                    io_data=io_payload or {},
                 )
+            elif io_payload and latest_rec.io_data != io_payload:
+                latest_rec.io_data = io_payload
+                latest_rec.satellites = int(tel.get('satellites') or 0)
+                latest_rec.battery_voltage = vehicle.battery_voltage
+                latest_rec.external_voltage = vehicle.external_voltage
+                latest_rec.ignition = bool(tel.get('ignition', False))
+                latest_rec.save(
+                    update_fields=[
+                        'io_data',
+                        'satellites',
+                        'battery_voltage',
+                        'external_voltage',
+                        'ignition',
+                    ]
+                )
+        elif latest_rec is not None and io_payload and latest_rec.io_data != io_payload:
+            latest_rec.io_data = io_payload
+            latest_rec.satellites = int(tel.get('satellites') or 0)
+            latest_rec.battery_voltage = vehicle.battery_voltage
+            latest_rec.external_voltage = vehicle.external_voltage
+            latest_rec.ignition = bool(tel.get('ignition', False))
+            latest_rec.save(
+                update_fields=[
+                    'io_data',
+                    'satellites',
+                    'battery_voltage',
+                    'external_voltage',
+                    'ignition',
+                ]
+            )
 
         synced += 1
 
