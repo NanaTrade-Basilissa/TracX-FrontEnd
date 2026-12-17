@@ -336,12 +336,27 @@
         </div>
         <div id="geoMap" style="width:100%; height:360px; border-radius:10px; cursor:crosshair;"></div>
     </div>
+    <div class="card" style="padding:20px; margin-bottom:20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+            <h4 style="margin:0;">Vehicles Inside vs Outside Geofences</h4>
+            <div style="display:flex; gap:10px; font-size:12px;">
+                <span style="padding:4px 10px; border-radius:999px; background:rgba(32,201,151,0.14); color:#20c997; font-weight:600;">Inside: <strong id="geoInsideCount">0</strong></span>
+                <span style="padding:4px 10px; border-radius:999px; background:rgba(239,68,68,0.14); color:#ef4444; font-weight:600;">Outside (Alert): <strong id="geoOutsideCount">0</strong></span>
+            </div>
+        </div>
+        <div class="responsive-table">
+            <table style="width:100%; border-collapse:collapse;">
+                <thead><tr><th>Vehicle</th><th>Driver</th><th>Geofence Status</th><th>Zones</th><th>Alert</th></tr></thead>
+                <tbody id="geoVehicleStatusBody"><tr><td colspan="5" style="color:#8a99ad;">Loading vehicle status...</td></tr></tbody>
+            </table>
+        </div>
+    </div>
     <div class="card" style="padding:20px;">
         <h4 style="margin-bottom:12px;">Configured Geofences</h4>
         <div class="responsive-table">
             <table style="width:100%; border-collapse:collapse;">
-                <thead><tr><th>Name</th><th>Center Coords</th><th>Radius</th><th>Vehicles Inside</th><th>Actions</th></tr></thead>
-                <tbody id="geoTableBody"><tr><td colspan="5" style="color:#8a99ad;">Loading geofences...</td></tr></tbody>
+                <thead><tr><th>Name</th><th>Center Coords</th><th>Radius</th><th>Vehicles Inside</th><th>Vehicles Outside</th><th>Actions</th></tr></thead>
+                <tbody id="geoTableBody"><tr><td colspan="6" style="color:#8a99ad;">Loading geofences...</td></tr></tbody>
             </table>
         </div>
     </div>
@@ -459,25 +474,44 @@
     });
 
     async function loadGeofences() {
-        const [geoRes, vehRes] = await Promise.all([fetch('/api/geofences/'), fetch('/api/live-vehicles/')]);
-        if (vehRes.ok) {
-            const vData = await vehRes.json();
-            vehicleLayers.clearLayers();
-            (vData.vehicles || []).forEach(v => {
-                if (v.latitude !== null && v.longitude !== null) {
-                    L.circleMarker([v.latitude, v.longitude], {
-                        radius: 6, color: '#fff', weight: 2, fillColor: v.is_online ? '#20c997' : '#ef4444', fillOpacity: 1
-                    }).addTo(vehicleLayers).bindTooltip(`${v.plate_number}`);
-                }
-            });
-        }
+        const geoRes = await fetch('/api/geofences/');
         if (!geoRes.ok) return;
         const data = await geoRes.json();
         geoLayers.clearLayers();
+        vehicleLayers.clearLayers();
+
+        const vStatuses = data.vehicle_status || [];
+        const summary = data.summary || {};
+        document.getElementById('geoInsideCount').textContent = summary.inside_count || 0;
+        document.getElementById('geoOutsideCount').textContent = summary.outside_count || 0;
+
+        vStatuses.forEach(vs => {
+            if (vs.latitude !== null && vs.longitude !== null) {
+                const pinColor = vs.is_inside ? '#20c997' : '#ef4444';
+                const label = vs.is_inside ? `${vs.plate_number} • Inside (${vs.inside_geofences.join(', ')})` : `${vs.plate_number} • Outside Geofence`;
+                L.circleMarker([vs.latitude, vs.longitude], {
+                    radius: 7, color: '#fff', weight: 2, fillColor: pinColor, fillOpacity: 1
+                }).addTo(vehicleLayers).bindTooltip(label);
+            }
+        });
+
+        const vsBody = document.getElementById('geoVehicleStatusBody');
+        vsBody.innerHTML = vStatuses.length ? vStatuses.map(vs => {
+            const badgeColor = vs.is_inside ? '#20c997' : (vs.has_fix ? '#ef4444' : '#8a99ad');
+            const alertText = vs.is_inside ? 'OK' : (vs.has_fix ? 'Outside Geofence Flagged' : 'No GPS Fix');
+            return `<tr>
+                <td><strong>${vs.plate_number}</strong></td>
+                <td>${vs.driver}</td>
+                <td style="color:${badgeColor}; font-weight:600;">${vs.status_label}</td>
+                <td>${vs.inside_geofences.length ? vs.inside_geofences.join(', ') : '--'}</td>
+                <td style="color:${badgeColor}; font-size:12px;">${alertText}</td>
+            </tr>`;
+        }).join('') : '<tr><td colspan="5" style="color:#8a99ad;">No vehicles found.</td></tr>';
+
         const tbody = document.getElementById('geoTableBody');
         const list = data.geofences || [];
         if (!list.length) {
-            tbody.innerHTML = '<tr><td colspan="5" style="color:#8a99ad;">No geofences created yet.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="6" style="color:#8a99ad;">No geofences created yet.</td></tr>';
             return;
         }
         window._cachedGeofences = list;
@@ -488,7 +522,8 @@
             <td><strong>${g.name}</strong></td>
             <td>${g.latitude.toFixed(5)}, ${g.longitude.toFixed(5)}</td>
             <td>${g.radius_meters} m</td>
-            <td>${g.vehicles_inside.length ? g.vehicles_inside.join(', ') : 'None'}</td>
+            <td style="color:#20c997;">${g.vehicles_inside.length ? g.vehicles_inside.join(', ') : 'None'}</td>
+            <td style="color:#ef4444;">${(g.vehicles_outside || []).length ? g.vehicles_outside.join(', ') : 'None'}</td>
             <td><button type="button" onclick="editGeofence(${g.id})" style="background:none; border:none; color:#2F6BF2; cursor:pointer;"><i class="fa-solid fa-pen-to-square"></i> Edit</button></td>
         </tr>`).join('');
     }

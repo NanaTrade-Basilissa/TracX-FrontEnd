@@ -185,13 +185,30 @@ def api_live_vehicles(request):
 
 
 def api_vehicle_history(request, vehicle_id):
-    """Return recent GPS breadcrumbs for a single vehicle with start/end summary."""
+    """Return GPS breadcrumbs for a single vehicle: today's data if available, otherwise last active day."""
     vehicle = get_object_or_404(Vehicle, pk=vehicle_id)
     try:
-        limit = max(10, min(1000, int(request.GET.get('limit', '200'))))
+        limit = max(10, min(1000, int(request.GET.get('limit', '300'))))
     except ValueError:
-        limit = 200
-    records = list(reversed(list(vehicle.telemetry_records.all()[:limit])))
+        limit = 300
+
+    today = timezone.localdate()
+    qs = vehicle.telemetry_records.all()
+    today_qs = qs.filter(timestamp__date=today)
+    if today_qs.exists():
+        records = list(reversed(list(today_qs[:limit])))
+        active_date = today.isoformat()
+    else:
+        latest = qs.first()
+        if latest:
+            last_day = timezone.localtime(latest.timestamp).date()
+            records = list(reversed(list(qs.filter(timestamp__date=last_day)[:limit])))
+            active_date = last_day.isoformat()
+        else:
+            records = []
+            active_date = None
+
+    segs = build_vehicle_segments(records)
     points = [
         {
             'latitude': r.latitude,
@@ -216,8 +233,10 @@ def api_vehicle_history(request, vehicle_id):
             'imei': vehicle.imei,
             'driver': vehicle.driver.get_full_name() or vehicle.driver.username if vehicle.driver else 'Unassigned',
         },
+        'active_date': active_date,
         'start_point': points[0] if points else None,
         'end_point': points[-1] if points else None,
+        'stops': segs['parking'],
         'distance_km': round(dist_km, 2),
         'points': points,
     })
@@ -479,13 +498,29 @@ def api_trips(request):
     trips = []
     total_distance = 0.0
 
+    today = timezone.localdate()
     for v in vehicles:
         qs = v.telemetry_records.order_by('timestamp')
-        if start_dt:
-            qs = qs.filter(timestamp__gte=start_dt)
-        if end_dt:
-            qs = qs.filter(timestamp__lte=end_dt)
-        records = list(qs)
+        if start_dt or end_dt:
+            if start_dt:
+                qs = qs.filter(timestamp__gte=start_dt)
+            if end_dt:
+                qs = qs.filter(timestamp__lte=end_dt)
+            records = list(qs)
+            active_date = None
+        else:
+            # Default: today's data if live/present today, otherwise last previous active day
+            today_qs = qs.filter(timestamp__date=today)
+            if today_qs.exists():
+                records = list(today_qs)
+                active_date = today.isoformat()
+            else:
+                latest = v.telemetry_records.order_by('-timestamp').first()
+                if not latest:
+                    continue
+                last_day = timezone.localtime(latest.timestamp).date()
+                records = list(qs.filter(timestamp__date=last_day))
+                active_date = last_day.isoformat()
         if not records:
             continue
         dist = 0.0
@@ -514,6 +549,8 @@ def api_trips(request):
             'duration_mins': duration_mins,
             'start_time': first_r.timestamp.isoformat(),
             'end_time': last_r.timestamp.isoformat(),
+            'active_date': active_date,
+            'is_today': active_date == today.isoformat() if active_date else False,
             'start_lat': first_r.latitude,
             'start_lng': first_r.longitude,
             'end_lat': last_r.latitude,
@@ -546,20 +583,30 @@ def api_trips(request):
 
 
 def api_geofences(request):
-    """Return all geofences and which live vehicles are currently inside each."""
+    """Return all geofences, vehicles inside/outside each, and fleet geofence compliance status."""
     if 'test' not in sys.argv:
         sync_from_own_server()
+    evaluate_fleet_alerts()
 
-    geofences = Geofence.objects.all()
-    vehicles = list(Vehicle.objects.filter(is_active=True))
+    geofences = list(Geofence.objects.all())
+    vehicles = list(Vehicle.objects.filter(is_active=True).select_related('driver'))
     items = []
+    vehicle_zones = {v.id: [] for v in vehicles}
+
     for g in geofences:
         inside = []
+        outside = []
         for v in vehicles:
             if v.last_latitude is not None and v.last_longitude is not None:
                 dist_m = _haversine_km(g.latitude, g.longitude, v.last_latitude, v.last_longitude) * 1000.0
                 if dist_m <= g.radius_meters:
                     inside.append(v.plate_number)
+                    if g.is_active:
+                        vehicle_zones[v.id].append(g.name)
+                else:
+                    outside.append(v.plate_number)
+            else:
+                outside.append(v.plate_number)
         items.append({
             'id': g.id,
             'name': g.name,
@@ -568,9 +615,37 @@ def api_geofences(request):
             'radius_meters': g.radius_meters,
             'is_active': g.is_active,
             'vehicles_inside': inside,
+            'vehicles_outside': outside,
             'created_at': g.created_at.isoformat(),
         })
-    return JsonResponse({'count': len(items), 'geofences': items})
+
+    vehicle_status = []
+    for v in vehicles:
+        zones = vehicle_zones.get(v.id, [])
+        has_fix = v.last_latitude is not None and v.last_longitude is not None
+        is_inside = len(zones) > 0
+        vehicle_status.append({
+            'id': v.id,
+            'plate_number': v.plate_number,
+            'driver': (v.driver.get_full_name() or v.driver.username) if v.driver else 'Unassigned',
+            'latitude': v.last_latitude,
+            'longitude': v.last_longitude,
+            'is_online': v.is_online,
+            'has_fix': has_fix,
+            'is_inside': is_inside,
+            'status_label': 'Inside' if is_inside else ('Outside' if has_fix else 'No GPS Fix'),
+            'inside_geofences': zones,
+        })
+
+    return JsonResponse({
+        'count': len(items),
+        'geofences': items,
+        'vehicle_status': vehicle_status,
+        'summary': {
+            'inside_count': sum(1 for vs in vehicle_status if vs['is_inside']),
+            'outside_count': sum(1 for vs in vehicle_status if vs['has_fix'] and not vs['is_inside']),
+        },
+    })
 
 
 @csrf_exempt

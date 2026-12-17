@@ -18,7 +18,7 @@ from datetime import datetime, timedelta, timezone as dt_timezone
 from django.db import close_old_connections
 from django.utils import timezone
 
-from gpsapp.models import Alert, MaintenanceRecord, TelemetryRecord, Vehicle
+from gpsapp.models import Alert, Geofence, MaintenanceRecord, TelemetryRecord, Vehicle
 from gpsapp.teltonika import AVLRecord, parse_avl_packet, parse_imei_packet
 
 logger = logging.getLogger(__name__)
@@ -561,5 +561,38 @@ def evaluate_fleet_alerts() -> int:
                     longitude=rec.vehicle.last_longitude,
                 )
                 created += 1
+
+    # Flag vehicles outside all active geofences
+    active_geofences = list(Geofence.objects.filter(is_active=True))
+    if active_geofences:
+        for v in Vehicle.objects.filter(is_active=True):
+            if v.last_latitude is None or v.last_longitude is None:
+                continue
+            inside_any = any(
+                (_haversine_km_local(g.latitude, g.longitude, v.last_latitude, v.last_longitude) * 1000.0) <= g.radius_meters
+                for g in active_geofences
+            )
+            if not inside_any:
+                exists = Alert.objects.filter(
+                    vehicle=v,
+                    alert_type='geofence_exit',
+                    is_resolved=False,
+                ).exists()
+                if not exists:
+                    loc_str = v.last_location_name or f"{v.last_latitude:.5f}, {v.last_longitude:.5f}"
+                    Alert.objects.create(
+                        vehicle=v,
+                        alert_type='geofence_exit',
+                        message=f"{v.plate_number} is outside all geofences ({loc_str})",
+                        latitude=v.last_latitude,
+                        longitude=v.last_longitude,
+                    )
+                    created += 1
+            else:
+                Alert.objects.filter(
+                    vehicle=v,
+                    alert_type='geofence_exit',
+                    is_resolved=False,
+                ).update(is_resolved=True)
 
     return created

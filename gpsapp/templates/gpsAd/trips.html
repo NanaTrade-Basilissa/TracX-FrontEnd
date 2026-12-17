@@ -322,7 +322,7 @@ body {
                 <input type="datetime-local" id="tripEndInput" style="padding:7px 10px; border-radius:6px; border:1px solid #263148; background:#0b0e14; color:#fff; font-size:12px;">
             </label>
             <button type="submit" style="padding:8px 14px; border-radius:6px; border:none; background:#2F6BF2; color:#fff; font-weight:600; cursor:pointer; font-size:12px;"><i class="fa-solid fa-filter"></i> Apply</button>
-            <button type="button" id="tripResetFilterBtn" style="padding:8px 12px; border-radius:6px; border:1px solid #334155; background:#1e293b; color:#cbd5e1; cursor:pointer; font-size:12px;">All Time</button>
+            <button type="button" id="tripResetFilterBtn" style="padding:8px 12px; border-radius:6px; border:1px solid #334155; background:#1e293b; color:#cbd5e1; cursor:pointer; font-size:12px;">Today / Last Day</button>
         </form>
     </div>
     <section class="metrics-six-grid" style="grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:20px;">
@@ -445,8 +445,17 @@ body {
             L.marker(start, { icon: makePin('S', '#20C997') }).addTo(pinLayer)
                 .bindPopup(`<strong>Start Point</strong><br>${t.start_coords}<br>${new Date(t.start_time).toLocaleString()}`);
             (t.stops || []).forEach((st, idx) => {
+                const stopPopup = `<strong>Parking / Stop #${idx + 1}</strong><br>Duration: ${st.duration_mins} min<br>${new Date(st.start_time).toLocaleTimeString()} → ${new Date(st.end_time).toLocaleTimeString()}<br>Ignition: ${st.ignition_on ? 'Idle (ON)' : 'Parked (OFF)'}<br>${st.coords}`;
+                L.circle([st.latitude, st.longitude], {
+                    radius: 65,
+                    color: '#f59e0b',
+                    weight: 2,
+                    dashArray: '5, 4',
+                    fillColor: '#f59e0b',
+                    fillOpacity: 0.22
+                }).addTo(pinLayer).bindPopup(stopPopup);
                 L.marker([st.latitude, st.longitude], { icon: makePin(`P${idx + 1}`, '#f59e0b') }).addTo(pinLayer)
-                    .bindPopup(`<strong>Parking / Stop #${idx + 1}</strong><br>Duration: ${st.duration_mins} min<br>${new Date(st.start_time).toLocaleTimeString()} → ${new Date(st.end_time).toLocaleTimeString()}<br>Ignition: ${st.ignition_on ? 'Idle (ON)' : 'Parked (OFF)'}<br>${st.coords}`);
+                    .bindPopup(stopPopup);
             });
             L.marker(end, { icon: makePin('E', '#EF4444') }).addTo(pinLayer)
                 .bindPopup(`<strong>End Point</strong><br>${t.end_coords}<br>${new Date(t.end_time).toLocaleString()}`);
@@ -462,7 +471,8 @@ body {
         chips.push(`<span style="color:#64748b;">→</span><button type="button" onclick="jumpToPlaybackTime('${t.end_time}')" style="padding:4px 10px; border-radius:999px; border:1px solid #EF4444; background:rgba(239,68,68,0.14); color:#EF4444; cursor:pointer; font-size:11px;">● End (${new Date(t.end_time).toLocaleTimeString()})</button>`);
         timelineEl.innerHTML = chips.join('');
 
-        document.getElementById('tripRouteMeta').textContent = `${t.plate_number} • Driver: ${t.driver} • ${t.distance_km.toFixed(2)} km • ${stops.length} stop(s)`;
+        const dayTag = t.active_date ? (t.is_today ? `Today (${t.active_date})` : `Last Active Day (${t.active_date})`) : 'Custom Range';
+        document.getElementById('tripRouteMeta').textContent = `${t.plate_number} • ${dayTag} • Driver: ${t.driver} • ${t.distance_km.toFixed(2)} km • ${stops.length} stop(s)`;
         document.getElementById('tripStartEndText').innerHTML = `<span style="color:#20C997;">● ${t.start_coords}</span> → <span style="color:#EF4444;">● ${t.end_coords}</span>`;
         const slider = document.getElementById('tripPbSlider');
         slider.max = Math.max(0, pbPoints.length - 1);

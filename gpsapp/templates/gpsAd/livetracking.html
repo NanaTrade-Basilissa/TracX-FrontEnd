@@ -1092,6 +1092,20 @@
                     L.marker([first.latitude, first.longitude], { icon: makePinIcon('S', '#20C997') })
                         .addTo(startEndLayer)
                         .bindPopup(`<strong>Start Point</strong><br>${new Date(first.timestamp).toLocaleString()}<br>${first.latitude.toFixed(5)}, ${first.longitude.toFixed(5)}`);
+                    (data.stops || []).forEach((st, idx) => {
+                        const stopPopup = `<strong>Parking / Stop #${idx + 1}</strong><br>Duration: ${st.duration_mins} min<br>${new Date(st.start_time).toLocaleTimeString()} → ${new Date(st.end_time).toLocaleTimeString()}<br>Ignition: ${st.ignition_on ? 'Idle (ON)' : 'Parked (OFF)'}<br>${st.coords}`;
+                        L.circle([st.latitude, st.longitude], {
+                            radius: 65,
+                            color: '#f59e0b',
+                            weight: 2,
+                            dashArray: '5, 4',
+                            fillColor: '#f59e0b',
+                            fillOpacity: 0.22
+                        }).addTo(startEndLayer).bindPopup(stopPopup);
+                        L.marker([st.latitude, st.longitude], { icon: makePinIcon(`P${idx + 1}`, '#f59e0b') })
+                            .addTo(startEndLayer)
+                            .bindPopup(stopPopup);
+                    });
                     L.marker([last.latitude, last.longitude], { icon: makePinIcon('E', '#EF4444') })
                         .addTo(startEndLayer)
                         .bindPopup(`<strong>End Point</strong><br>${new Date(last.timestamp).toLocaleString()}<br>${last.latitude.toFixed(5)}, ${last.longitude.toFixed(5)}`);
