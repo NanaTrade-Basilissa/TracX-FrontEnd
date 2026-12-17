@@ -302,20 +302,39 @@
         {% include 'gpsAd/_sidebar.html' %}
 
         <main class="main-content">
-    <div class="header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
-        <div><h2>Geofences</h2><p style="color:#8a99ad; font-size:13px;">Real geofence zones evaluated against live vehicle positions</p></div>
+    <div class="header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:20px;">
+        <div><h2>Geofences</h2><p style="color:#8a99ad; font-size:13px;">Click or drag on the map to circle a geofence zone — no coordinates needed</p></div>
     </div>
     <div class="card" style="padding:20px; margin-bottom:20px;">
-        <h4 style="margin-bottom:12px;">Create Geofence Zone</h4>
-        <form id="geoForm" style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+            <h4 style="margin:0;">Create Geofence Zone</h4>
+            <span id="geoSelectionBadge" style="font-size:12px; color:#facc15; background:rgba(250,204,21,0.12); padding:4px 10px; border-radius:6px;">
+                <i class="fa-solid fa-hand-pointer"></i> Click or drag on the map below to circle an area
+            </span>
+        </div>
+        <form id="geoForm" style="display:grid; grid-template-columns:2fr 1.5fr auto auto; gap:10px; align-items:center;">
             <input id="geoName" placeholder="Zone Name (e.g. Accra Yard)" required style="padding:10px; border-radius:8px; border:1px solid #263148; background:#0b0e14; color:#fff;">
-            <input id="geoLat" type="number" step="any" placeholder="Latitude (e.g. 5.7414)" required style="padding:10px; border-radius:8px; border:1px solid #263148; background:#0b0e14; color:#fff;">
-            <input id="geoLon" type="number" step="any" placeholder="Longitude (e.g. 0.0382)" required style="padding:10px; border-radius:8px; border:1px solid #263148; background:#0b0e14; color:#fff;">
-            <button type="submit" style="padding:10px; border-radius:8px; border:none; background:#2F6BF2; color:#fff; font-weight:600; cursor:pointer;">Add Geofence (500m)</button>
+            <div style="display:flex; align-items:center; gap:8px; background:#0b0e14; border:1px solid #263148; border-radius:8px; padding:7px 12px;">
+                <small style="color:#8a99ad; white-space:nowrap;">Radius:</small>
+                <input id="geoRadiusRange" type="range" min="50" max="5000" step="50" value="500" style="flex:1; accent-color:#20c997; cursor:pointer;">
+                <span id="geoRadiusLabel" style="font-size:12px; color:#20c997; font-weight:600; min-width:52px; text-align:right;">500 m</span>
+            </div>
+            <button type="button" id="geoDrawModeBtn" style="padding:10px 14px; border-radius:8px; border:1px solid #20c997; background:rgba(32,201,151,0.14); color:#20c997; font-weight:600; cursor:pointer;">
+                <i class="fa-solid fa-circle-dot"></i> Draw Circle
+            </button>
+            <button type="submit" style="padding:10px 16px; border-radius:8px; border:none; background:#2F6BF2; color:#fff; font-weight:600; cursor:pointer;">Save Geofence</button>
+            <input id="geoLat" type="hidden">
+            <input id="geoLon" type="hidden">
         </form>
     </div>
-    <div class="card" style="padding:20px; margin-bottom:20px;">
-        <div id="geoMap" style="width:100%; height:280px; border-radius:10px;"></div>
+    <div class="card" id="geoMapCard" style="padding:20px; margin-bottom:20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <small style="color:#8a99ad;"><i class="fa-solid fa-circle-info"></i> Tip: Click anywhere on the map to place a circle, drag the pin to move it, or click <strong>Draw Circle</strong> and drag outward.</small>
+            <button type="button" id="geoFullViewBtn" style="padding:6px 12px; border-radius:6px; border:1px solid #334155; background:#1e293b; color:#fff; cursor:pointer; font-size:12px;">
+                <i class="fa-solid fa-expand"></i> Full View
+            </button>
+        </div>
+        <div id="geoMap" style="width:100%; height:360px; border-radius:10px; cursor:crosshair;"></div>
     </div>
     <div class="card" style="padding:20px;">
         <h4 style="margin-bottom:12px;">Configured Geofences</h4>
@@ -329,13 +348,131 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
-    const geoMap = L.map('geoMap').setView([5.7414, 0.0382], 12);
+    const geoMap = L.map('geoMap').setView([5.7414, 0.0382], 13);
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri', maxZoom: 19 }).addTo(geoMap);
     let geoLayers = L.layerGroup().addTo(geoMap);
+    let vehicleLayers = L.layerGroup().addTo(geoMap);
+
+    let draftCircle = null;
+    let draftMarker = null;
+    let drawMode = false;
+    let dragCenter = null;
+
+    function updateDraftCircle(lat, lng, radiusMeters) {
+        document.getElementById('geoLat').value = lat.toFixed(6);
+        document.getElementById('geoLon').value = lng.toFixed(6);
+        const r = Math.max(50, Math.round(radiusMeters));
+        document.getElementById('geoRadiusRange').value = Math.min(5000, r);
+        document.getElementById('geoRadiusLabel').textContent = `${r} m`;
+        document.getElementById('geoSelectionBadge').innerHTML = `<i class="fa-solid fa-check-circle"></i> Zone selected (${r} m radius)`;
+        document.getElementById('geoSelectionBadge').style.color = '#20c997';
+        document.getElementById('geoSelectionBadge').style.background = 'rgba(32,201,151,0.14)';
+
+        if (!draftCircle) {
+            draftCircle = L.circle([lat, lng], {
+                radius: r,
+                color: '#facc15',
+                fillColor: '#facc15',
+                fillOpacity: 0.22,
+                dashArray: '6, 4'
+            }).addTo(geoMap);
+            draftMarker = L.marker([lat, lng], { draggable: true }).addTo(geoMap);
+            draftMarker.on('drag', function (ev) {
+                const p = ev.target.getLatLng();
+                draftCircle.setLatLng(p);
+                document.getElementById('geoLat').value = p.lat.toFixed(6);
+                document.getElementById('geoLon').value = p.lng.toFixed(6);
+            });
+        } else {
+            draftCircle.setLatLng([lat, lng]);
+            draftCircle.setRadius(r);
+            draftMarker.setLatLng([lat, lng]);
+        }
+    }
+
+    document.getElementById('geoRadiusRange').addEventListener('input', function () {
+        const r = Number(this.value);
+        document.getElementById('geoRadiusLabel').textContent = `${r} m`;
+        if (draftCircle) {
+            draftCircle.setRadius(r);
+            document.getElementById('geoSelectionBadge').innerHTML = `<i class="fa-solid fa-check-circle"></i> Zone selected (${r} m radius)`;
+        }
+    });
+
+    const drawBtn = document.getElementById('geoDrawModeBtn');
+    drawBtn.addEventListener('click', function () {
+        drawMode = !drawMode;
+        if (drawMode) {
+            geoMap.dragging.disable();
+            this.style.background = '#20c997';
+            this.style.color = '#0b0e14';
+            this.innerHTML = '<i class="fa-solid fa-circle-dot"></i> Drag on Map...';
+        } else {
+            geoMap.dragging.enable();
+            this.style.background = 'rgba(32,201,151,0.14)';
+            this.style.color = '#20c997';
+            this.innerHTML = '<i class="fa-solid fa-circle-dot"></i> Draw Circle';
+        }
+    });
+
+    geoMap.on('mousedown', function (e) {
+        if (!drawMode) return;
+        dragCenter = e.latlng;
+        updateDraftCircle(dragCenter.lat, dragCenter.lng, Number(document.getElementById('geoRadiusRange').value));
+    });
+    geoMap.on('mousemove', function (e) {
+        if (!drawMode || !dragCenter) return;
+        const dist = dragCenter.distanceTo(e.latlng);
+        updateDraftCircle(dragCenter.lat, dragCenter.lng, Math.max(50, dist));
+    });
+    geoMap.on('mouseup', function () {
+        if (drawMode && dragCenter) {
+            dragCenter = null;
+            drawMode = false;
+            geoMap.dragging.enable();
+            drawBtn.style.background = 'rgba(32,201,151,0.14)';
+            drawBtn.style.color = '#20c997';
+            drawBtn.innerHTML = '<i class="fa-solid fa-circle-dot"></i> Draw Circle';
+        }
+    });
+    geoMap.on('click', function (e) {
+        if (drawMode) return;
+        const r = Number(document.getElementById('geoRadiusRange').value || 500);
+        updateDraftCircle(e.latlng.lat, e.latlng.lng, r);
+    });
+
+    let geoFullView = false;
+    document.getElementById('geoFullViewBtn').addEventListener('click', function () {
+        geoFullView = !geoFullView;
+        const card = document.getElementById('geoMapCard');
+        const mapEl = document.getElementById('geoMap');
+        if (geoFullView) {
+            card.style.cssText = 'position:fixed; inset:0; z-index:2500; margin:0; padding:16px; border-radius:0;';
+            mapEl.style.height = 'calc(100vh - 80px)';
+            this.innerHTML = '<i class="fa-solid fa-compress"></i> Exit Full View';
+        } else {
+            card.style.cssText = 'padding:20px; margin-bottom:20px;';
+            mapEl.style.height = '360px';
+            this.innerHTML = '<i class="fa-solid fa-expand"></i> Full View';
+        }
+        setTimeout(() => geoMap.invalidateSize(), 150);
+    });
+
     async function loadGeofences() {
-        const res = await fetch('/api/geofences/');
-        if (!res.ok) return;
-        const data = await res.json();
+        const [geoRes, vehRes] = await Promise.all([fetch('/api/geofences/'), fetch('/api/live-vehicles/')]);
+        if (vehRes.ok) {
+            const vData = await vehRes.json();
+            vehicleLayers.clearLayers();
+            (vData.vehicles || []).forEach(v => {
+                if (v.latitude !== null && v.longitude !== null) {
+                    L.circleMarker([v.latitude, v.longitude], {
+                        radius: 6, color: '#fff', weight: 2, fillColor: v.is_online ? '#20c997' : '#ef4444', fillOpacity: 1
+                    }).addTo(vehicleLayers).bindTooltip(`${v.plate_number}`);
+                }
+            });
+        }
+        if (!geoRes.ok) return;
+        const data = await geoRes.json();
         geoLayers.clearLayers();
         const tbody = document.getElementById('geoTableBody');
         const list = data.geofences || [];
@@ -345,7 +482,7 @@
         }
         window._cachedGeofences = list;
         list.forEach(g => {
-            L.circle([g.latitude, g.longitude], { radius: g.radius_meters, color: '#20c997', fillOpacity: 0.15 }).addTo(geoLayers).bindPopup(g.name);
+            L.circle([g.latitude, g.longitude], { radius: g.radius_meters, color: '#20c997', fillOpacity: 0.15 }).addTo(geoLayers).bindPopup(`<strong>${g.name}</strong> (${g.radius_meters}m)`);
         });
         tbody.innerHTML = list.map(g => `<tr>
             <td><strong>${g.name}</strong></td>
@@ -373,17 +510,32 @@
     };
     document.getElementById('geoForm').addEventListener('submit', async (e) => {
         e.preventDefault();
+        const lat = document.getElementById('geoLat').value;
+        const lon = document.getElementById('geoLon').value;
+        if (!lat || !lon) {
+            alert('Please click or draw a circle on the map first to select the geofence area.');
+            return;
+        }
         await fetch('/api/geofences/create/', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 name: document.getElementById('geoName').value,
-                latitude: document.getElementById('geoLat').value,
-                longitude: document.getElementById('geoLon').value,
-                radius_meters: 500
+                latitude: lat,
+                longitude: lon,
+                radius_meters: Number(document.getElementById('geoRadiusRange').value || 500)
             })
         });
         e.target.reset();
+        document.getElementById('geoLat').value = '';
+        document.getElementById('geoLon').value = '';
+        document.getElementById('geoRadiusRange').value = 500;
+        document.getElementById('geoRadiusLabel').textContent = '500 m';
+        if (draftCircle) { geoMap.removeLayer(draftCircle); draftCircle = null; }
+        if (draftMarker) { geoMap.removeLayer(draftMarker); draftMarker = null; }
+        document.getElementById('geoSelectionBadge').innerHTML = '<i class="fa-solid fa-hand-pointer"></i> Click or drag on the map below to circle an area';
+        document.getElementById('geoSelectionBadge').style.color = '#facc15';
+        document.getElementById('geoSelectionBadge').style.background = 'rgba(250,204,21,0.12)';
         loadGeofences();
     });
     loadGeofences();

@@ -312,23 +312,57 @@ body {
         {% include 'gpsAd/_sidebar.html' %}
 
         <main class="main-content">
-    <div class="header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
-        <div><h2>Trips &amp; Route History</h2><p style="color:#8a99ad; font-size:13px;">Live trips computed from real GPS telemetry records</p></div>
+    <div class="header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+        <div><h2>Trips &amp; Route History</h2><p style="color:#8a99ad; font-size:13px;">Select a date &amp; time window to inspect routes, stops, and driver playback</p></div>
+        <form id="tripFilterForm" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <label style="font-size:12px; color:#8a99ad;">From:
+                <input type="datetime-local" id="tripStartInput" style="padding:7px 10px; border-radius:6px; border:1px solid #263148; background:#0b0e14; color:#fff; font-size:12px;">
+            </label>
+            <label style="font-size:12px; color:#8a99ad;">To:
+                <input type="datetime-local" id="tripEndInput" style="padding:7px 10px; border-radius:6px; border:1px solid #263148; background:#0b0e14; color:#fff; font-size:12px;">
+            </label>
+            <button type="submit" style="padding:8px 14px; border-radius:6px; border:none; background:#2F6BF2; color:#fff; font-weight:600; cursor:pointer; font-size:12px;"><i class="fa-solid fa-filter"></i> Apply</button>
+            <button type="button" id="tripResetFilterBtn" style="padding:8px 12px; border-radius:6px; border:1px solid #334155; background:#1e293b; color:#cbd5e1; cursor:pointer; font-size:12px;">All Time</button>
+        </form>
     </div>
     <section class="metrics-six-grid" style="grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:20px;">
         <div class="card" style="padding:16px;"><small style="color:#8a99ad;">Tracked Trips</small><h3 id="tripTotal" style="font-size:24px; margin-top:6px;">0</h3></div>
         <div class="card" style="padding:16px;"><small style="color:#8a99ad;">Active Trips</small><h3 id="tripActive" style="font-size:24px; margin-top:6px; color:#20c997;">0</h3></div>
         <div class="card" style="padding:16px;"><small style="color:#8a99ad;">Total Distance</small><h3 id="tripDist" style="font-size:24px; margin-top:6px; color:#3b82f6;">0 km</h3></div>
     </section>
-    <div class="card" style="padding:20px; margin-bottom:20px;">
-        <h4 style="margin-bottom:10px;">Route Map</h4>
-        <div id="tripsMap" style="width:100%; height:300px; border-radius:10px;"></div>
+    <div class="card" id="tripsMapCard" style="padding:20px; margin-bottom:20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+            <div>
+                <h4 style="margin:0;">Route Map &amp; Driver Playback</h4>
+                <small id="tripRouteMeta" style="color:#8a99ad;">Select a trip below to inspect start/end points and replay movement</small>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center;">
+                <span id="tripStartEndText" style="font-size:12px; color:#cbd5e1;"></span>
+                <button type="button" id="tripFullViewBtn" style="padding:6px 12px; border-radius:6px; border:1px solid #334155; background:#1e293b; color:#fff; cursor:pointer; font-size:12px;">
+                    <i class="fa-solid fa-expand"></i> Full View
+                </button>
+            </div>
+        </div>
+        <div id="tripsMap" style="width:100%; height:340px; border-radius:10px;"></div>
+        <div style="display:flex; align-items:center; gap:10px; margin-top:12px; background:#161D2B; border:1px solid #1F2839; padding:8px 12px; border-radius:8px; flex-wrap:wrap;">
+            <button type="button" id="tripPbPlay" style="background:#2F6BF2; border:none; color:#fff; width:30px; height:30px; border-radius:6px; cursor:pointer;"><i class="fa-solid fa-play"></i></button>
+            <button type="button" id="tripPbReset" style="background:#1e293b; border:1px solid #334155; color:#fff; width:30px; height:30px; border-radius:6px; cursor:pointer;"><i class="fa-solid fa-rotate-left"></i></button>
+            <input type="range" id="tripPbSlider" min="0" max="0" value="0" style="flex:1; min-width:140px; accent-color:#20C997; cursor:pointer;">
+            <select id="tripPbSpeed" style="background:#1e293b; color:#fff; border:1px solid #334155; border-radius:6px; padding:4px 8px; font-size:12px;">
+                <option value="600">1x</option>
+                <option value="300" selected>2x</option>
+                <option value="120">5x</option>
+                <option value="50">10x</option>
+            </select>
+            <span id="tripPbInfo" style="font-size:12px; color:#cbd5e1; white-space:nowrap;">0/0</span>
+        </div>
+        <div id="tripStopsTimeline" style="display:flex; align-items:center; gap:8px; margin-top:10px; flex-wrap:wrap; font-size:12px;"></div>
     </div>
     <div class="card" style="padding:20px;">
         <h4 style="margin-bottom:12px;">Vehicle Trips</h4>
         <div class="responsive-table">
             <table style="width:100%; border-collapse:collapse;">
-                <thead><tr><th>Vehicle</th><th>IMEI</th><th>Status</th><th>Points</th><th>Distance</th><th>Avg / Max Speed</th><th>Duration</th></tr></thead>
+                <thead><tr><th>Vehicle</th><th>Driver</th><th>Status</th><th>Start → End</th><th>Distance</th><th>Avg / Max Speed</th><th>Duration</th></tr></thead>
                 <tbody id="tripsTableBody"><tr><td colspan="7" style="color:#8a99ad;">Loading trips...</td></tr></tbody>
             </table>
         </div>
@@ -338,9 +372,158 @@ body {
     <script>
     const tripsMap = L.map('tripsMap').setView([5.7414, 0.0382], 12);
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri', maxZoom: 19 }).addTo(tripsMap);
-    let routeLayer = L.polyline([], { color: '#2F6BF2', weight: 3 }).addTo(tripsMap);
+    let routeLayer = L.polyline([], { color: '#2F6BF2', weight: 4 }).addTo(tripsMap);
+    let pinLayer = L.layerGroup().addTo(tripsMap);
+    let cachedTrips = [];
+    let selectedTripIdx = 0;
+    let pbPoints = [];
+    let pbMarker = null;
+    let pbIdx = 0;
+    let pbTimer = null;
+
+    function makePin(label, bg) {
+        return L.divIcon({
+            className: 'trip-pin',
+            html: `<div style="width:24px;height:24px;border-radius:50%;background:${bg};color:#fff;border:2px solid #fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,0.5);transform:translate(-50%,-50%);">${label}</div>`,
+            iconSize: [0, 0],
+            iconAnchor: [0, 0]
+        });
+    }
+
+    function stopTripPlayback() {
+        if (pbTimer) { clearInterval(pbTimer); pbTimer = null; }
+        document.getElementById('tripPbPlay').innerHTML = '<i class="fa-solid fa-play"></i>';
+    }
+
+    function makeCarPlaybackIcon(angle, speed, plate) {
+        const deg = Number(angle || 0);
+        return L.divIcon({
+            className: 'car-playback-marker',
+            html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);">
+                <div style="background:rgba(15,23,42,0.92);color:#facc15;border:1px solid #facc15;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap;margin-bottom:3px;box-shadow:0 2px 6px rgba(0,0,0,0.45);">
+                    ${plate || 'Vehicle'} &bull; ${Math.round(speed || 0)} km/h
+                </div>
+                <div style="width:32px;height:32px;border-radius:50%;background:#2F6BF2;border:2px solid #facc15;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(47,107,242,0.65);transform:rotate(${deg}deg);">
+                    <i class="fa-solid fa-car" style="color:#ffffff;font-size:14px;"></i>
+                </div>
+            </div>`,
+            iconSize: [0, 0],
+            iconAnchor: [0, 0]
+        });
+    }
+
+    function renderTripStep(idx) {
+        if (!pbPoints.length) return;
+        pbIdx = Math.max(0, Math.min(idx, pbPoints.length - 1));
+        const p = pbPoints[pbIdx];
+        const t = cachedTrips[selectedTripIdx];
+        const pos = [p.lat, p.lng];
+        const icon = makeCarPlaybackIcon(p.angle, p.speed, t ? t.plate_number : '');
+        if (!pbMarker) {
+            pbMarker = L.marker(pos, { icon, zIndexOffset: 1000 }).addTo(tripsMap);
+        } else {
+            pbMarker.setLatLng(pos);
+            pbMarker.setIcon(icon);
+        }
+        tripsMap.panTo(pos, { animate: true, duration: 0.25 });
+        document.getElementById('tripPbSlider').value = pbIdx;
+        document.getElementById('tripPbInfo').textContent = `${pbIdx + 1}/${pbPoints.length} • ${p.speed} km/h • ${new Date(p.timestamp).toLocaleTimeString()}`;
+    }
+
+    function selectTrip(idx) {
+        stopTripPlayback();
+        selectedTripIdx = idx;
+        const t = cachedTrips[idx];
+        if (!t) return;
+        pbPoints = t.points || [];
+        pinLayer.clearLayers();
+        if (t.route && t.route.length) {
+            routeLayer.setLatLngs(t.route);
+            tripsMap.fitBounds(routeLayer.getBounds(), { padding: [35, 35], maxZoom: 15 });
+            const start = t.route[0];
+            const end = t.route[t.route.length - 1];
+            L.marker(start, { icon: makePin('S', '#20C997') }).addTo(pinLayer)
+                .bindPopup(`<strong>Start Point</strong><br>${t.start_coords}<br>${new Date(t.start_time).toLocaleString()}`);
+            (t.stops || []).forEach((st, idx) => {
+                L.marker([st.latitude, st.longitude], { icon: makePin(`P${idx + 1}`, '#f59e0b') }).addTo(pinLayer)
+                    .bindPopup(`<strong>Parking / Stop #${idx + 1}</strong><br>Duration: ${st.duration_mins} min<br>${new Date(st.start_time).toLocaleTimeString()} → ${new Date(st.end_time).toLocaleTimeString()}<br>Ignition: ${st.ignition_on ? 'Idle (ON)' : 'Parked (OFF)'}<br>${st.coords}`);
+            });
+            L.marker(end, { icon: makePin('E', '#EF4444') }).addTo(pinLayer)
+                .bindPopup(`<strong>End Point</strong><br>${t.end_coords}<br>${new Date(t.end_time).toLocaleString()}`);
+        }
+        const timelineEl = document.getElementById('tripStopsTimeline');
+        const stops = t.stops || [];
+        const chips = [
+            `<button type="button" onclick="jumpToPlaybackTime('${t.start_time}')" style="padding:4px 10px; border-radius:999px; border:1px solid #20C997; background:rgba(32,201,151,0.14); color:#20C997; cursor:pointer; font-size:11px;">● Start (${new Date(t.start_time).toLocaleTimeString()})</button>`
+        ];
+        stops.forEach((st, idx) => {
+            chips.push(`<span style="color:#64748b;">→</span><button type="button" onclick="jumpToPlaybackTime('${st.start_time}')" style="padding:4px 10px; border-radius:999px; border:1px solid #f59e0b; background:rgba(245,158,11,0.14); color:#f59e0b; cursor:pointer; font-size:11px;">P${idx + 1}: ${st.duration_mins}m (${st.ignition_on ? 'Idle' : 'Parked'})</button>`);
+        });
+        chips.push(`<span style="color:#64748b;">→</span><button type="button" onclick="jumpToPlaybackTime('${t.end_time}')" style="padding:4px 10px; border-radius:999px; border:1px solid #EF4444; background:rgba(239,68,68,0.14); color:#EF4444; cursor:pointer; font-size:11px;">● End (${new Date(t.end_time).toLocaleTimeString()})</button>`);
+        timelineEl.innerHTML = chips.join('');
+
+        document.getElementById('tripRouteMeta').textContent = `${t.plate_number} • Driver: ${t.driver} • ${t.distance_km.toFixed(2)} km • ${stops.length} stop(s)`;
+        document.getElementById('tripStartEndText').innerHTML = `<span style="color:#20C997;">● ${t.start_coords}</span> → <span style="color:#EF4444;">● ${t.end_coords}</span>`;
+        const slider = document.getElementById('tripPbSlider');
+        slider.max = Math.max(0, pbPoints.length - 1);
+        slider.value = 0;
+        pbIdx = 0;
+        if (pbPoints.length) renderTripStep(0);
+        else document.getElementById('tripPbInfo').textContent = '0/0';
+    }
+
+    window.jumpToPlaybackTime = function (isoTime) {
+        if (!pbPoints.length) return;
+        stopTripPlayback();
+        const targetMs = new Date(isoTime).getTime();
+        let bestIdx = 0;
+        let bestDiff = Infinity;
+        pbPoints.forEach((p, i) => {
+            const diff = Math.abs(new Date(p.timestamp).getTime() - targetMs);
+            if (diff < bestDiff) { bestDiff = diff; bestIdx = i; }
+        });
+        renderTripStep(bestIdx);
+    };
+
+    document.getElementById('tripPbPlay').addEventListener('click', function () {
+        if (!pbPoints.length) return;
+        if (pbTimer) { stopTripPlayback(); return; }
+        if (pbIdx >= pbPoints.length - 1) pbIdx = 0;
+        this.innerHTML = '<i class="fa-solid fa-pause"></i>';
+        const ms = Number(document.getElementById('tripPbSpeed').value || 300);
+        pbTimer = setInterval(() => {
+            if (pbIdx >= pbPoints.length - 1) { stopTripPlayback(); return; }
+            renderTripStep(pbIdx + 1);
+        }, ms);
+    });
+    document.getElementById('tripPbReset').addEventListener('click', () => { stopTripPlayback(); renderTripStep(0); });
+    document.getElementById('tripPbSlider').addEventListener('input', (e) => { stopTripPlayback(); renderTripStep(Number(e.target.value)); });
+
+    let tripFullView = false;
+    document.getElementById('tripFullViewBtn').addEventListener('click', function () {
+        tripFullView = !tripFullView;
+        const card = document.getElementById('tripsMapCard');
+        const mapEl = document.getElementById('tripsMap');
+        if (tripFullView) {
+            card.style.cssText = 'position:fixed; inset:0; z-index:2500; margin:0; padding:16px; border-radius:0; display:flex; flex-direction:column;';
+            mapEl.style.height = 'calc(100vh - 130px)';
+            this.innerHTML = '<i class="fa-solid fa-compress"></i> Exit Full View';
+        } else {
+            card.style.cssText = 'padding:20px; margin-bottom:20px;';
+            mapEl.style.height = '340px';
+            this.innerHTML = '<i class="fa-solid fa-expand"></i> Full View';
+        }
+        setTimeout(() => tripsMap.invalidateSize(), 150);
+    });
+
     async function loadTrips() {
-        const res = await fetch('/api/trips/');
+        const params = new URLSearchParams();
+        const startVal = document.getElementById('tripStartInput').value;
+        const endVal = document.getElementById('tripEndInput').value;
+        if (startVal) params.set('start', startVal);
+        if (endVal) params.set('end', endVal);
+        const qs = params.toString();
+        const res = await fetch(`/api/trips/${qs ? '?' + qs : ''}`);
         if (!res.ok) return;
         const data = await res.json();
         const s = data.summary || {};
@@ -348,25 +531,41 @@ body {
         document.getElementById('tripActive').textContent = s.active_trips || 0;
         document.getElementById('tripDist').textContent = `${(s.total_distance_km || 0).toFixed(2)} km`;
         const tbody = document.getElementById('tripsTableBody');
-        const trips = data.trips || [];
-        if (!trips.length) {
-            tbody.innerHTML = '<tr><td colspan="7" style="color:#8a99ad;">No telemetry trips recorded yet.</td></tr>';
+        cachedTrips = data.trips || [];
+        if (!cachedTrips.length) {
+            routeLayer.setLatLngs([]);
+            pinLayer.clearLayers();
+            document.getElementById('tripStopsTimeline').innerHTML = '';
+            document.getElementById('tripStartEndText').textContent = '';
+            document.getElementById('tripRouteMeta').textContent = 'No trips found in the selected date/time range.';
+            tbody.innerHTML = '<tr><td colspan="7" style="color:#8a99ad;">No telemetry trips recorded in this date/time range.</td></tr>';
             return;
         }
-        if (trips[0].route && trips[0].route.length) {
-            routeLayer.setLatLngs(trips[0].route);
-            tripsMap.fitBounds(routeLayer.getBounds(), { padding: [30, 30], maxZoom: 15 });
-        }
-        tbody.innerHTML = trips.map(t => `<tr>
+        if (!pbTimer) selectTrip(Math.min(selectedTripIdx, cachedTrips.length - 1));
+        tbody.innerHTML = cachedTrips.map((t, i) => `<tr data-idx="${i}" style="cursor:pointer;" class="${i === selectedTripIdx ? 'selected-row' : ''}">
             <td><strong>${t.plate_number}</strong></td>
-            <td><code>${t.imei}</code></td>
+            <td>${t.driver}</td>
             <td style="color:${t.status === 'Active' ? '#20c997' : '#8a99ad'};">${t.status}</td>
-            <td>${t.points_count}</td>
+            <td style="font-size:11px;"><span style="color:#20C997;">${t.start_coords}</span><br><span style="color:#EF4444;">${t.end_coords}</span></td>
             <td>${t.distance_km.toFixed(2)} km</td>
             <td>${t.avg_speed} / ${t.max_speed} km/h</td>
             <td>${t.duration_mins} min</td>
         </tr>`).join('');
+        tbody.querySelectorAll('tr[data-idx]').forEach(tr => {
+            tr.addEventListener('click', () => selectTrip(Number(tr.dataset.idx)));
+        });
     }
+    document.getElementById('tripFilterForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        selectedTripIdx = 0;
+        loadTrips();
+    });
+    document.getElementById('tripResetFilterBtn').addEventListener('click', () => {
+        document.getElementById('tripStartInput').value = '';
+        document.getElementById('tripEndInput').value = '';
+        selectedTripIdx = 0;
+        loadTrips();
+    });
     loadTrips();
     setInterval(loadTrips, 15000);
     </script>

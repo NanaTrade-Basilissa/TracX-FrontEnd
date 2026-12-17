@@ -119,6 +119,7 @@ class Alert(models.Model):
         ('low_fuel', 'Low Fuel'),
         ('maintenance_due', 'Maintenance Due'),
         ('report_summary', 'Report Summary'),
+        ('parking_alert', 'Parking / Stop Alert'),
     )
 
     vehicle = models.ForeignKey(

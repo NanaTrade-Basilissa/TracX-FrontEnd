@@ -406,14 +406,93 @@ def sync_from_own_server() -> int:
     return synced
 
 
+def _haversine_km_local(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    from math import atan2, cos, radians, sin, sqrt
+    r = 6371.0
+    d_lat = radians(lat2 - lat1)
+    d_lon = radians(lon2 - lon1)
+    a = sin(d_lat / 2) ** 2 + cos(radians(lat1)) * cos(radians(lat2)) * sin(d_lon / 2) ** 2
+    return r * (2 * atan2(sqrt(a), sqrt(1 - a)))
+
+
+def build_vehicle_segments(records: list[TelemetryRecord], stop_speed_kmh: float = 3.0, min_stop_mins: int = 2) -> dict:
+    """
+    Split chronological TelemetryRecord list into traveling segments and parking/stop segments.
+    Returns {'traveling': [...], 'parking': [...]}.
+    """
+    if not records:
+        return {'traveling': [], 'parking': []}
+
+    traveling = []
+    parking = []
+
+    def is_moving(rec: TelemetryRecord) -> bool:
+        return (rec.speed or 0.0) >= stop_speed_kmh
+
+    cur_moving = is_moving(records[0])
+    bucket = [records[0]]
+
+    def flush_bucket(moving: bool, pts: list[TelemetryRecord]) -> None:
+        if not pts:
+            return
+        first, last = pts[0], pts[-1]
+        dur_secs = max(0, int((last.timestamp - first.timestamp).total_seconds()))
+        dur_mins = dur_secs // 60
+        if moving:
+            dist = 0.0
+            for i in range(1, len(pts)):
+                dist += _haversine_km_local(pts[i - 1].latitude, pts[i - 1].longitude, pts[i].latitude, pts[i].longitude)
+            speeds = [p.speed or 0.0 for p in pts]
+            traveling.append({
+                'start_time': first.timestamp.isoformat(),
+                'end_time': last.timestamp.isoformat(),
+                'duration_mins': dur_mins,
+                'distance_km': round(dist, 2),
+                'max_speed': round(max(speeds), 1),
+                'avg_speed': round(sum(speeds) / len(speeds), 1),
+                'start_lat': first.latitude,
+                'start_lng': first.longitude,
+                'end_lat': last.latitude,
+                'end_lng': last.longitude,
+                'start_coords': f"{first.latitude:.5f}, {first.longitude:.5f}",
+                'end_coords': f"{last.latitude:.5f}, {last.longitude:.5f}",
+                'points_count': len(pts),
+            })
+        else:
+            if dur_mins >= min_stop_mins or len(pts) >= 2:
+                parking.append({
+                    'start_time': first.timestamp.isoformat(),
+                    'end_time': last.timestamp.isoformat(),
+                    'duration_mins': dur_mins,
+                    'latitude': first.latitude,
+                    'longitude': first.longitude,
+                    'coords': f"{first.latitude:.5f}, {first.longitude:.5f}",
+                    'ignition_on': any(p.ignition for p in pts),
+                    'points_count': len(pts),
+                })
+
+    for rec in records[1:]:
+        m = is_moving(rec)
+        if m == cur_moving:
+            bucket.append(rec)
+        else:
+            flush_bucket(cur_moving, bucket)
+            cur_moving = m
+            bucket = [rec]
+    flush_bucket(cur_moving, bucket)
+
+    return {'traveling': traveling, 'parking': parking}
+
+
 def evaluate_fleet_alerts() -> int:
     """
-    Evaluate real low-fuel and maintenance-due/overdue conditions across active vehicles
+    Evaluate real low-fuel, parking/stop, and maintenance-due/overdue conditions across active vehicles
     and emit Alert records (throttled while unresolved).
     """
     created = 0
     today = timezone.localdate()
     soon = today + timedelta(days=3)
+    parking_threshold_mins = int(os.environ.get('PARKING_ALERT_MINUTES', '15'))
 
     for v in Vehicle.objects.filter(is_active=True):
         if v.fuel_level is not None and v.fuel_level <= 20:
@@ -431,6 +510,33 @@ def evaluate_fleet_alerts() -> int:
                     longitude=v.last_longitude,
                 )
                 created += 1
+
+        # Parking / prolonged stop detection
+        recent = list(v.telemetry_records.order_by('-timestamp')[:30])
+        if recent and (recent[0].speed or 0.0) < 3.0:
+            stop_start = recent[0].timestamp
+            for r in recent[1:]:
+                if (r.speed or 0.0) < 3.0:
+                    stop_start = r.timestamp
+                else:
+                    break
+            stopped_mins = int((recent[0].timestamp - stop_start).total_seconds() // 60)
+            if stopped_mins >= parking_threshold_mins:
+                exists = Alert.objects.filter(
+                    vehicle=v,
+                    alert_type='parking_alert',
+                    is_resolved=False,
+                ).exists()
+                if not exists:
+                    loc_str = v.last_location_name or f"{recent[0].latitude:.5f}, {recent[0].longitude:.5f}"
+                    Alert.objects.create(
+                        vehicle=v,
+                        alert_type='parking_alert',
+                        message=f"{v.plate_number} stopped/parked for {stopped_mins} min at {loc_str}",
+                        latitude=recent[0].latitude,
+                        longitude=recent[0].longitude,
+                    )
+                    created += 1
 
     due_records = MaintenanceRecord.objects.select_related('vehicle').exclude(status='completed')
     for rec in due_records:

@@ -656,6 +656,83 @@
 
     .indicator-dot.green { background-color: var(--accent-green); }
     .indicator-dot.red { background-color: var(--accent-red); }
+        /* Full-view Map Mode */
+        .live-map-container.is-fullview {
+            position: fixed !important;
+            inset: 0 !important;
+            z-index: 2500 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            border-radius: 0 !important;
+            margin: 0 !important;
+        }
+        .playback-bar {
+            position: absolute;
+            bottom: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 600;
+            background: rgba(15, 23, 42, 0.92);
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 8px 14px;
+            display: none;
+            align-items: center;
+            gap: 10px;
+            color: #f8fafc;
+            font-size: 12px;
+            min-width: 320px;
+            max-width: 92%;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+        }
+        .playback-bar.visible { display: flex; }
+        .playback-bar button {
+            background: #2F6BF2;
+            border: none;
+            color: #fff;
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .playback-bar button.pb-secondary {
+            background: #1e293b;
+            border: 1px solid #334155;
+        }
+        .playback-bar input[type="range"] {
+            flex: 1;
+            min-width: 90px;
+            accent-color: #20C997;
+            cursor: pointer;
+        }
+        .playback-bar select {
+            background: #1e293b;
+            color: #f8fafc;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            padding: 3px 6px;
+            font-size: 11px;
+        }
+        .route-summary-pill {
+            position: absolute;
+            top: 12px;
+            left: 58px;
+            z-index: 500;
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 6px 12px;
+            color: #e2e8f0;
+            font-size: 12px;
+            display: none;
+            align-items: center;
+            gap: 10px;
+        }
+        .route-summary-pill.visible { display: inline-flex; }
 </style>
 <body>
     <div class="dashboard-container">
@@ -694,6 +771,8 @@
                 <button type="button" class="layer-btn" id="btnToggleTraffic"><i class="fa-solid fa-traffic-light"></i> Traffic</button>
                 <button type="button" class="layer-btn" id="btnToggleHeatmap"><i class="fa-solid fa-fire"></i> Heatmap</button>
                 <button type="button" class="layer-btn" id="btnToggleMapStyle"><i class="fa-solid fa-layer-group"></i> Satellite</button>
+                <button type="button" class="layer-btn" id="btnTogglePlayback"><i class="fa-solid fa-play"></i> Playback</button>
+                <button type="button" class="layer-btn" id="btnToggleFullView"><i class="fa-solid fa-expand"></i> Full View</button>
             </div>
 
             <!-- Central Tracking Layout Matrix -->
@@ -726,12 +805,33 @@
                 </div>
 
                 <!-- Center: Primary Geographical Viewport -->
-                <div class="card live-map-container" style="padding: 0;">
+                <div class="card live-map-container" id="liveMapContainer" style="padding: 0;">
                     <div id="liveMap" style="width: 100%; height: 100%; min-height: 460px; z-index: 1;"></div>
+                    <div class="route-summary-pill" id="routeSummaryPill">
+                        <span style="color:#20C997; font-weight:700;">● Start</span>
+                        <span id="routeStartLabel">--</span>
+                        <span>→</span>
+                        <span style="color:#EF4444; font-weight:700;">● End</span>
+                        <span id="routeEndLabel">--</span>
+                        <span id="routeDistLabel" style="color:#60a5fa; font-weight:600;"></span>
+                    </div>
                     <div class="map-controls-left" style="z-index: 500;">
                         <button id="mapZoomInBtn" title="Zoom In"><i class="fa-solid fa-plus"></i></button>
                         <button id="mapZoomOutBtn" title="Zoom Out"><i class="fa-solid fa-minus"></i></button>
                         <button id="mapFitAllBtn" title="Fit All Vehicles"><i class="fa-solid fa-crosshairs"></i></button>
+                        <button id="mapFullscreenBtn" title="Open Map in Full View"><i class="fa-solid fa-expand"></i></button>
+                    </div>
+                    <div class="playback-bar" id="playbackBar">
+                        <button type="button" id="pbPlayBtn" title="Play / Pause"><i class="fa-solid fa-play"></i></button>
+                        <button type="button" id="pbResetBtn" class="pb-secondary" title="Reset"><i class="fa-solid fa-rotate-left"></i></button>
+                        <input type="range" id="pbSlider" min="0" max="0" value="0">
+                        <select id="pbSpeed">
+                            <option value="600">1x</option>
+                            <option value="300" selected>2x</option>
+                            <option value="120">5x</option>
+                            <option value="50">10x</option>
+                        </select>
+                        <span id="pbInfo" style="white-space:nowrap; color:#cbd5e1;">0/0</span>
                     </div>
                 </div>
 
@@ -858,9 +958,23 @@
 
         const markers = {};
         let trailLayer = L.polyline([], { color: '#2F6BF2', weight: 3, opacity: 0.85 }).addTo(map);
+        let startEndLayer = L.layerGroup().addTo(map);
+        let playbackPoints = [];
+        let playbackMarker = null;
+        let playbackIndex = 0;
+        let playbackTimer = null;
         let selectedVehicleId = null;
         let currentFilter = 'all';
         let latestVehicles = [];
+
+        function makePinIcon(label, bgColor) {
+            return L.divIcon({
+                className: 'start-end-pin',
+                html: `<div style="width:24px;height:24px;border-radius:50%;background:${bgColor};color:#fff;border:2px solid #fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,0.5);transform:translate(-50%,-50%);">${label}</div>`,
+                iconSize: [0, 0],
+                iconAnchor: [0, 0]
+            });
+        }
 
         function makeVehicleIcon(v) {
             const color = v.is_online ? '#20C997' : '#EF4444';
@@ -962,11 +1076,39 @@
 
         async function loadVehicleTrail(vehicleId) {
             try {
-                const res = await fetch(`/api/vehicles/${vehicleId}/history/`);
+                const res = await fetch(`/api/vehicles/${vehicleId}/history/?limit=300`);
                 if (!res.ok) return;
                 const data = await res.json();
-                const latlngs = data.points.map(p => [p.latitude, p.longitude]);
+                const pts = data.points || [];
+                playbackPoints = pts;
+                const latlngs = pts.map(p => [p.latitude, p.longitude]);
                 trailLayer.setLatLngs(latlngs);
+                startEndLayer.clearLayers();
+
+                const pill = document.getElementById('routeSummaryPill');
+                if (pts.length >= 1) {
+                    const first = pts[0];
+                    const last = pts[pts.length - 1];
+                    L.marker([first.latitude, first.longitude], { icon: makePinIcon('S', '#20C997') })
+                        .addTo(startEndLayer)
+                        .bindPopup(`<strong>Start Point</strong><br>${new Date(first.timestamp).toLocaleString()}<br>${first.latitude.toFixed(5)}, ${first.longitude.toFixed(5)}`);
+                    L.marker([last.latitude, last.longitude], { icon: makePinIcon('E', '#EF4444') })
+                        .addTo(startEndLayer)
+                        .bindPopup(`<strong>End Point</strong><br>${new Date(last.timestamp).toLocaleString()}<br>${last.latitude.toFixed(5)}, ${last.longitude.toFixed(5)}`);
+
+                    document.getElementById('routeStartLabel').textContent = `${first.latitude.toFixed(4)}, ${first.longitude.toFixed(4)}`;
+                    document.getElementById('routeEndLabel').textContent = `${last.latitude.toFixed(4)}, ${last.longitude.toFixed(4)}`;
+                    document.getElementById('routeDistLabel').textContent = `${data.distance_km ?? 0} km`;
+                    pill.classList.add('visible');
+                } else {
+                    pill.classList.remove('visible');
+                }
+
+                const slider = document.getElementById('pbSlider');
+                slider.max = Math.max(0, pts.length - 1);
+                slider.value = 0;
+                playbackIndex = 0;
+                document.getElementById('pbInfo').textContent = pts.length ? `1/${pts.length}` : '0/0';
             } catch (err) {
                 console.error('Failed to load trail:', err);
             }
@@ -1200,6 +1342,101 @@
                 }
             }
             heatOverlay.addTo(map);
+        });
+
+        // Full-view Map Toggle
+        function toggleFullView() {
+            const container = document.getElementById('liveMapContainer');
+            const isFull = container.classList.toggle('is-fullview');
+            const btn1 = document.getElementById('btnToggleFullView');
+            const btn2 = document.getElementById('mapFullscreenBtn');
+            btn1.innerHTML = isFull
+                ? '<i class="fa-solid fa-compress"></i> Exit Full View'
+                : '<i class="fa-solid fa-expand"></i> Full View';
+            btn2.innerHTML = isFull
+                ? '<i class="fa-solid fa-compress"></i>'
+                : '<i class="fa-solid fa-expand"></i>';
+            setTimeout(() => map.invalidateSize(), 150);
+        }
+        document.getElementById('btnToggleFullView').addEventListener('click', toggleFullView);
+        document.getElementById('mapFullscreenBtn').addEventListener('click', toggleFullView);
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && document.getElementById('liveMapContainer').classList.contains('is-fullview')) {
+                toggleFullView();
+            }
+        });
+
+        // Driver Movement Playback
+        function stopPlayback() {
+            if (playbackTimer) {
+                clearInterval(playbackTimer);
+                playbackTimer = null;
+            }
+            document.getElementById('pbPlayBtn').innerHTML = '<i class="fa-solid fa-play"></i>';
+        }
+        function makeCarPlaybackIcon(angle, speed) {
+            const deg = Number(angle || 0);
+            return L.divIcon({
+                className: 'car-playback-marker',
+                html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);">
+                    <div style="background:rgba(15,23,42,0.92);color:#facc15;border:1px solid #facc15;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap;margin-bottom:3px;box-shadow:0 2px 6px rgba(0,0,0,0.45);">
+                        ${Math.round(speed || 0)} km/h
+                    </div>
+                    <div style="width:32px;height:32px;border-radius:50%;background:#2F6BF2;border:2px solid #facc15;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(47,107,242,0.65);transform:rotate(${deg}deg);">
+                        <i class="fa-solid fa-car" style="color:#ffffff;font-size:14px;"></i>
+                    </div>
+                </div>`,
+                iconSize: [0, 0],
+                iconAnchor: [0, 0]
+            });
+        }
+        function renderPlaybackStep(idx) {
+            if (!playbackPoints.length) return;
+            playbackIndex = Math.max(0, Math.min(idx, playbackPoints.length - 1));
+            const pt = playbackPoints[playbackIndex];
+            const pos = [pt.latitude, pt.longitude];
+            const icon = makeCarPlaybackIcon(pt.angle, pt.speed);
+            if (!playbackMarker) {
+                playbackMarker = L.marker(pos, { icon, zIndexOffset: 1000 }).addTo(map);
+            } else {
+                playbackMarker.setLatLng(pos);
+                playbackMarker.setIcon(icon);
+            }
+            map.panTo(pos, { animate: true, duration: 0.25 });
+            document.getElementById('pbSlider').value = playbackIndex;
+            document.getElementById('pbInfo').textContent = `${playbackIndex + 1}/${playbackPoints.length} • ${pt.speed} km/h`;
+        }
+        document.getElementById('btnTogglePlayback').addEventListener('click', function () {
+            const bar = document.getElementById('playbackBar');
+            const open = bar.classList.toggle('visible');
+            this.style.borderColor = open ? '#20C997' : '';
+            this.style.color = open ? '#20C997' : '';
+            if (!open) stopPlayback();
+        });
+        document.getElementById('pbPlayBtn').addEventListener('click', function () {
+            if (!playbackPoints.length) return;
+            if (playbackTimer) {
+                stopPlayback();
+                return;
+            }
+            if (playbackIndex >= playbackPoints.length - 1) playbackIndex = 0;
+            this.innerHTML = '<i class="fa-solid fa-pause"></i>';
+            const intervalMs = Number(document.getElementById('pbSpeed').value || 300);
+            playbackTimer = setInterval(() => {
+                if (playbackIndex >= playbackPoints.length - 1) {
+                    stopPlayback();
+                    return;
+                }
+                renderPlaybackStep(playbackIndex + 1);
+            }, intervalMs);
+        });
+        document.getElementById('pbResetBtn').addEventListener('click', () => {
+            stopPlayback();
+            renderPlaybackStep(0);
+        });
+        document.getElementById('pbSlider').addEventListener('input', (e) => {
+            stopPlayback();
+            renderPlaybackStep(Number(e.target.value));
         });
 
         let isSatellite = false;

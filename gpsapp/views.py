@@ -17,6 +17,7 @@ from django.views.decorators.http import require_POST
 
 from .models import Account, Alert, Geofence, MaintenanceRecord, TelemetryRecord, Vehicle
 from .services import (
+    build_vehicle_segments,
     delete_device_on_own_server,
     evaluate_fleet_alerts,
     register_device_on_own_server,
@@ -184,9 +185,13 @@ def api_live_vehicles(request):
 
 
 def api_vehicle_history(request, vehicle_id):
-    """Return recent GPS breadcrumbs for a single vehicle."""
+    """Return recent GPS breadcrumbs for a single vehicle with start/end summary."""
     vehicle = get_object_or_404(Vehicle, pk=vehicle_id)
-    records = vehicle.telemetry_records.all()[:100]
+    try:
+        limit = max(10, min(1000, int(request.GET.get('limit', '200'))))
+    except ValueError:
+        limit = 200
+    records = list(reversed(list(vehicle.telemetry_records.all()[:limit])))
     points = [
         {
             'latitude': r.latitude,
@@ -196,14 +201,24 @@ def api_vehicle_history(request, vehicle_id):
             'ignition': r.ignition,
             'timestamp': r.timestamp.isoformat(),
         }
-        for r in reversed(list(records))
+        for r in records
     ]
+    dist_km = 0.0
+    for i in range(1, len(records)):
+        dist_km += _haversine_km(
+            records[i - 1].latitude, records[i - 1].longitude,
+            records[i].latitude, records[i].longitude,
+        )
     return JsonResponse({
         'vehicle': {
             'id': vehicle.id,
             'plate_number': vehicle.plate_number,
             'imei': vehicle.imei,
+            'driver': vehicle.driver.get_full_name() or vehicle.driver.username if vehicle.driver else 'Unassigned',
         },
+        'start_point': points[0] if points else None,
+        'end_point': points[-1] if points else None,
+        'distance_km': round(dist_km, 2),
         'points': points,
     })
 
@@ -437,23 +452,55 @@ def api_drivers(request):
 
 
 def api_trips(request):
-    """Return real vehicle trip summaries derived from recorded TelemetryRecord points."""
+    """Return real vehicle trip summaries derived from recorded TelemetryRecord points, optionally filtered by start/end datetime."""
     if 'test' not in sys.argv:
         sync_from_own_server()
 
+    from django.utils.dateparse import parse_datetime
+    start_raw = (request.GET.get('start') or '').strip()
+    end_raw = (request.GET.get('end') or '').strip()
+    vehicle_filter = (request.GET.get('vehicle_id') or '').strip()
+
+    def _parse_dt_param(val):
+        if not val:
+            return None
+        dt = parse_datetime(val)
+        if dt and timezone.is_naive(dt):
+            dt = timezone.make_aware(dt, timezone.get_current_timezone())
+        return dt
+
+    start_dt = _parse_dt_param(start_raw)
+    end_dt = _parse_dt_param(end_raw)
+
     vehicles = Vehicle.objects.filter(is_active=True)
+    if vehicle_filter.isdigit():
+        vehicles = vehicles.filter(pk=int(vehicle_filter))
+
     trips = []
     total_distance = 0.0
 
     for v in vehicles:
-        records = list(v.telemetry_records.order_by('timestamp'))
+        qs = v.telemetry_records.order_by('timestamp')
+        if start_dt:
+            qs = qs.filter(timestamp__gte=start_dt)
+        if end_dt:
+            qs = qs.filter(timestamp__lte=end_dt)
+        records = list(qs)
         if not records:
             continue
-        dist = _vehicle_distance_km(v)
+        dist = 0.0
+        for i in range(1, len(records)):
+            dist += _haversine_km(
+                records[i - 1].latitude, records[i - 1].longitude,
+                records[i].latitude, records[i].longitude,
+            )
+        dist = round(dist, 2)
         total_distance += dist
         speeds = [r.speed for r in records]
         first_r, last_r = records[0], records[-1]
         duration_mins = max(0, int((last_r.timestamp - first_r.timestamp).total_seconds() // 60))
+        playback_records = records[-250:]
+        segs = build_vehicle_segments(playback_records)
         trips.append({
             'vehicle_id': v.id,
             'plate_number': v.plate_number,
@@ -467,9 +514,25 @@ def api_trips(request):
             'duration_mins': duration_mins,
             'start_time': first_r.timestamp.isoformat(),
             'end_time': last_r.timestamp.isoformat(),
+            'start_lat': first_r.latitude,
+            'start_lng': first_r.longitude,
+            'end_lat': last_r.latitude,
+            'end_lng': last_r.longitude,
             'start_coords': f"{first_r.latitude:.5f}, {first_r.longitude:.5f}",
             'end_coords': f"{last_r.latitude:.5f}, {last_r.longitude:.5f}",
-            'route': [[r.latitude, r.longitude] for r in records[-100:]],
+            'stops': segs['parking'],
+            'route': [[r.latitude, r.longitude] for r in playback_records],
+            'points': [
+                {
+                    'lat': r.latitude,
+                    'lng': r.longitude,
+                    'speed': round(r.speed, 1),
+                    'angle': r.angle,
+                    'ignition': r.ignition,
+                    'timestamp': r.timestamp.isoformat(),
+                }
+                for r in playback_records
+            ],
         })
 
     return JsonResponse({
@@ -570,6 +633,7 @@ def api_alerts(request):
             'unresolved': sum(1 for a in items if not a['is_resolved']),
             'resolved': sum(1 for a in items if a['is_resolved']),
             'overspeed': sum(1 for a in items if a['alert_type'] == 'overspeed'),
+            'parking': sum(1 for a in items if a['alert_type'] == 'parking_alert'),
         },
         'alerts': items,
     })
@@ -584,25 +648,47 @@ def api_resolve_alert(request, alert_id):
     return JsonResponse({'status': 'ok', 'id': alert.id})
 
 
-def api_reports(request):
-    """Return real fleet summary and per-vehicle analytics."""
-    if 'test' not in sys.argv:
-        sync_from_own_server()
-
-    vehicles = Vehicle.objects.filter(is_active=True)
+def _collect_fleet_reports():
+    """Compute overview, traveling, parking, daily mileage, and fuel reports across active vehicles."""
+    vehicles = Vehicle.objects.filter(is_active=True).select_related('driver')
     rows = []
+    traveling_report = []
+    parking_report = []
+    daily_mileage = []
+    fuel_report = []
     total_distance = 0.0
     total_records = 0
 
     for v in vehicles:
-        dist = _vehicle_distance_km(v)
-        rec_count = v.telemetry_records.count()
+        driver_name = (v.driver.get_full_name() or v.driver.username) if v.driver else 'Unassigned'
+        records = list(v.telemetry_records.order_by('timestamp'))
+        dist = 0.0
+        by_day = {}
+        for i, rec in enumerate(records):
+            day_key = timezone.localtime(rec.timestamp).date().isoformat()
+            bucket = by_day.setdefault(day_key, {'pts': [], 'dist': 0.0, 'max_speed': 0.0})
+            bucket['pts'].append(rec)
+            bucket['max_speed'] = max(bucket['max_speed'], rec.speed or 0.0)
+            if i > 0:
+                seg_km = _haversine_km(
+                    records[i - 1].latitude, records[i - 1].longitude,
+                    rec.latitude, rec.longitude,
+                )
+                dist += seg_km
+                prev_day = timezone.localtime(records[i - 1].timestamp).date().isoformat()
+                if prev_day == day_key:
+                    bucket['dist'] += seg_km
+
+        dist = round(dist, 2)
+        rec_count = len(records)
         alert_count = v.alerts.count()
         total_distance += dist
         total_records += rec_count
+
         rows.append({
             'plate_number': v.plate_number,
             'imei': v.imei,
+            'driver': driver_name,
             'status': 'Online' if v.is_online else 'Offline',
             'distance_km': dist,
             'records_count': rec_count,
@@ -611,15 +697,74 @@ def api_reports(request):
             'last_seen_ago': _human_ago(v.last_seen),
         })
 
-    return JsonResponse({
+        segs = build_vehicle_segments(records)
+        for seg in segs['traveling']:
+            traveling_report.append({
+                'plate_number': v.plate_number,
+                'driver': driver_name,
+                **seg,
+            })
+        for stop in segs['parking']:
+            parking_report.append({
+                'plate_number': v.plate_number,
+                'driver': driver_name,
+                **stop,
+            })
+
+        for day_key, info in sorted(by_day.items(), reverse=True):
+            daily_mileage.append({
+                'date': day_key,
+                'plate_number': v.plate_number,
+                'driver': driver_name,
+                'distance_km': round(info['dist'], 2),
+                'points_count': len(info['pts']),
+                'max_speed': round(info['max_speed'], 1),
+            })
+
+        est_liters = round(dist * 0.11, 1)  # ~11L/100km baseline estimate when tank sensor absent
+        fuel_status = 'Critical' if (v.fuel_level is not None and v.fuel_level <= 20) else (
+            'Low' if (v.fuel_level is not None and v.fuel_level <= 35) else (
+                'Normal' if v.fuel_level is not None else 'No Sensor'
+            )
+        )
+        fuel_report.append({
+            'vehicle_id': v.id,
+            'plate_number': v.plate_number,
+            'driver': driver_name,
+            'fuel_level': v.fuel_level,
+            'fuel_status': fuel_status,
+            'distance_km': dist,
+            'estimated_consumption_l': est_liters,
+            'external_voltage': v.external_voltage,
+            'battery_voltage': v.battery_voltage,
+        })
+
+    traveling_report.sort(key=lambda x: x['start_time'], reverse=True)
+    parking_report.sort(key=lambda x: x['start_time'], reverse=True)
+    daily_mileage.sort(key=lambda x: (x['date'], x['plate_number']), reverse=True)
+
+    return {
         'summary': {
             'total_vehicles': len(rows),
             'total_distance_km': round(total_distance, 2),
             'total_records': total_records,
             'total_alerts': Alert.objects.count(),
+            'traveling_count': len(traveling_report),
+            'parking_count': len(parking_report),
         },
         'vehicles': rows,
-    })
+        'traveling_report': traveling_report,
+        'parking_report': parking_report,
+        'daily_mileage': daily_mileage,
+        'fuel_report': fuel_report,
+    }
+
+
+def api_reports(request):
+    """Return real fleet summary and traveling, parking, daily mileage, and fuel reports."""
+    if 'test' not in sys.argv:
+        sync_from_own_server()
+    return JsonResponse(_collect_fleet_reports())
 
 
 def api_maintenance(request):
@@ -840,26 +985,39 @@ def api_generate_report_alert(request):
 
 
 def api_export_reports_csv(request):
-    """Download a live CSV fleet report."""
+    """Download a live CSV fleet report (overview, traveling, parking, mileage, or fuel)."""
     if 'test' not in sys.argv:
         sync_from_own_server()
 
+    report_type = request.GET.get('type', 'overview').lower()
+    data = _collect_fleet_reports()
+
     response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="t25_fleet_report.csv"'
+    response['Content-Disposition'] = f'attachment; filename="t25_{report_type}_report.csv"'
     writer = csv.writer(response)
-    writer.writerow(['Plate Number', 'IMEI', 'Status', 'Distance (km)', 'Telemetry Points', 'Alerts', 'Last Speed (km/h)', 'Fuel (%)'])
-    for v in Vehicle.objects.filter(is_active=True):
-        writer.writerow([
-            v.plate_number,
-            v.imei,
-            'Online' if v.is_online else 'Offline',
-            _vehicle_distance_km(v),
-            v.telemetry_records.count(),
-            v.alerts.count(),
-            round(v.last_speed or 0.0, 1),
-            v.fuel_level if v.fuel_level is not None else '',
-        ])
-    return HttpResponse(status=200) if False else response
+
+    if report_type == 'traveling':
+        writer.writerow(['Vehicle', 'Driver', 'Start Time', 'End Time', 'Duration (min)', 'Distance (km)', 'Max Speed (km/h)', 'Avg Speed (km/h)', 'Start Coords', 'End Coords'])
+        for r in data['traveling_report']:
+            writer.writerow([r['plate_number'], r['driver'], r['start_time'], r['end_time'], r['duration_mins'], r['distance_km'], r['max_speed'], r['avg_speed'], r['start_coords'], r['end_coords']])
+    elif report_type == 'parking':
+        writer.writerow(['Vehicle', 'Driver', 'Start Time', 'End Time', 'Duration (min)', 'Location Coords', 'Ignition On'])
+        for r in data['parking_report']:
+            writer.writerow([r['plate_number'], r['driver'], r['start_time'], r['end_time'], r['duration_mins'], r['coords'], 'Yes' if r['ignition_on'] else 'No'])
+    elif report_type == 'mileage':
+        writer.writerow(['Date', 'Vehicle', 'Driver', 'Distance (km)', 'Max Speed (km/h)', 'Telemetry Points'])
+        for r in data['daily_mileage']:
+            writer.writerow([r['date'], r['plate_number'], r['driver'], r['distance_km'], r['max_speed'], r['points_count']])
+    elif report_type == 'fuel':
+        writer.writerow(['Vehicle', 'Driver', 'Fuel Level (%)', 'Status', 'Distance (km)', 'Est. Consumption (L)', 'Ext Voltage (V)', 'Batt Voltage (V)'])
+        for r in data['fuel_report']:
+            writer.writerow([r['plate_number'], r['driver'], r['fuel_level'] if r['fuel_level'] is not None else '', r['fuel_status'], r['distance_km'], r['estimated_consumption_l'], r['external_voltage'] or '', r['battery_voltage'] or ''])
+    else:
+        writer.writerow(['Plate Number', 'IMEI', 'Driver', 'Status', 'Distance (km)', 'Telemetry Points', 'Alerts', 'Last Speed (km/h)', 'Last Seen'])
+        for r in data['vehicles']:
+            writer.writerow([r['plate_number'], r['imei'], r['driver'], r['status'], r['distance_km'], r['records_count'], r['alerts_count'], r['last_speed'], r['last_seen_ago']])
+
+    return response
 
 
 @csrf_exempt

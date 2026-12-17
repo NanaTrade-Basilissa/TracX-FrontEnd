@@ -419,14 +419,24 @@
     <div class="main-header">
         <div><h2>Alerts</h2><p style="color:#9ca3af; font-size:13px;">Real tracking alerts generated from incoming telemetry</p></div>
     </div>
-    <section class="top-banners" style="grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:20px;">
+    <section class="top-banners" style="grid-template-columns:repeat(5,1fr); gap:14px; margin-bottom:20px;">
         <div class="card" style="padding:16px;"><small style="color:#9ca3af;">Total Alerts</small><h3 id="alTotal" style="font-size:24px; margin-top:6px;">0</h3></div>
         <div class="card" style="padding:16px;"><small style="color:#9ca3af;">Unresolved</small><h3 id="alUnresolved" style="font-size:24px; margin-top:6px; color:#ef4444;">0</h3></div>
         <div class="card" style="padding:16px;"><small style="color:#9ca3af;">Resolved</small><h3 id="alResolved" style="font-size:24px; margin-top:6px; color:#20c997;">0</h3></div>
         <div class="card" style="padding:16px;"><small style="color:#9ca3af;">Overspeed</small><h3 id="alOverspeed" style="font-size:24px; margin-top:6px; color:#f59e0b;">0</h3></div>
+        <div class="card" style="padding:16px;"><small style="color:#9ca3af;">Parking / Stops</small><h3 id="alParking" style="font-size:24px; margin-top:6px; color:#3b82f6;">0</h3></div>
     </section>
     <div class="card" style="padding:20px;">
-        <h4 style="margin-bottom:12px;">Alert Log</h4>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+            <h4 style="margin:0;">Alert Log</h4>
+            <div id="alertFilters" style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="al-filter" data-filter="all" style="padding:5px 12px; border-radius:6px; border:1px solid #2F6BF2; background:#2F6BF2; color:#fff; cursor:pointer; font-size:12px;">All</button>
+                <button type="button" class="al-filter" data-filter="parking_alert" style="padding:5px 12px; border-radius:6px; border:1px solid #2d3748; background:transparent; color:#cbd5e1; cursor:pointer; font-size:12px;">Parking / Stops</button>
+                <button type="button" class="al-filter" data-filter="overspeed" style="padding:5px 12px; border-radius:6px; border:1px solid #2d3748; background:transparent; color:#cbd5e1; cursor:pointer; font-size:12px;">Overspeed</button>
+                <button type="button" class="al-filter" data-filter="low_fuel" style="padding:5px 12px; border-radius:6px; border:1px solid #2d3748; background:transparent; color:#cbd5e1; cursor:pointer; font-size:12px;">Low Fuel</button>
+                <button type="button" class="al-filter" data-filter="unresolved" style="padding:5px 12px; border-radius:6px; border:1px solid #2d3748; background:transparent; color:#cbd5e1; cursor:pointer; font-size:12px;">Unresolved</button>
+            </div>
+        </div>
         <div class="responsive-table">
             <table style="width:100%; border-collapse:collapse;">
                 <thead><tr><th>Vehicle</th><th>Type</th><th>Message</th><th>Time</th><th>Status</th><th>Action</th></tr></thead>
@@ -435,19 +445,18 @@
         </div>
     </div>
     <script>
-    async function loadAlerts() {
-        const res = await fetch('/api/alerts/');
-        if (!res.ok) return;
-        const data = await res.json();
-        const s = data.summary || {};
-        document.getElementById('alTotal').textContent = s.total || 0;
-        document.getElementById('alUnresolved').textContent = s.unresolved || 0;
-        document.getElementById('alResolved').textContent = s.resolved || 0;
-        document.getElementById('alOverspeed').textContent = s.overspeed || 0;
+    let allAlerts = [];
+    let alertFilter = 'all';
+
+    function renderAlertsTable() {
         const tbody = document.getElementById('alertsTableBody');
-        const rows = data.alerts || [];
+        const rows = allAlerts.filter(a => {
+            if (alertFilter === 'unresolved') return !a.is_resolved;
+            if (alertFilter !== 'all') return a.alert_type === alertFilter;
+            return true;
+        });
         if (!rows.length) {
-            tbody.innerHTML = '<tr><td colspan="6" style="color:#20c997;">No alerts triggered. All vehicles operating normally.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="6" style="color:#20c997;">No matching alerts. All vehicles operating normally.</td></tr>';
             return;
         }
         tbody.innerHTML = rows.map(a => `<tr>
@@ -458,6 +467,35 @@
             <td style="color:${a.is_resolved ? '#20c997' : '#ef4444'};">${a.is_resolved ? 'Resolved' : 'Active'}</td>
             <td>${a.is_resolved ? '--' : `<button onclick="resolveAlert(${a.id})" style="padding:4px 10px; border-radius:6px; border:none; background:#2F6BF2; color:#fff; cursor:pointer; font-size:12px;">Resolve</button>`}</td>
         </tr>`).join('');
+    }
+
+    document.querySelectorAll('#alertFilters .al-filter').forEach(btn => {
+        btn.addEventListener('click', function () {
+            document.querySelectorAll('#alertFilters .al-filter').forEach(b => {
+                b.style.background = 'transparent';
+                b.style.borderColor = '#2d3748';
+                b.style.color = '#cbd5e1';
+            });
+            this.style.background = '#2F6BF2';
+            this.style.borderColor = '#2F6BF2';
+            this.style.color = '#fff';
+            alertFilter = this.dataset.filter;
+            renderAlertsTable();
+        });
+    });
+
+    async function loadAlerts() {
+        const res = await fetch('/api/alerts/');
+        if (!res.ok) return;
+        const data = await res.json();
+        const s = data.summary || {};
+        document.getElementById('alTotal').textContent = s.total || 0;
+        document.getElementById('alUnresolved').textContent = s.unresolved || 0;
+        document.getElementById('alResolved').textContent = s.resolved || 0;
+        document.getElementById('alOverspeed').textContent = s.overspeed || 0;
+        document.getElementById('alParking').textContent = s.parking || 0;
+        allAlerts = data.alerts || [];
+        renderAlertsTable();
     }
     async function resolveAlert(id) {
         await fetch(`/api/alerts/${id}/resolve/`, { method: 'POST' });
