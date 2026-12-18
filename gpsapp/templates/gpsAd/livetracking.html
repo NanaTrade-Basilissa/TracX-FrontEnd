@@ -772,6 +772,7 @@
                 <button type="button" class="layer-btn" id="btnToggleHeatmap"><i class="fa-solid fa-fire"></i> Heatmap</button>
                 <button type="button" class="layer-btn" id="btnToggleMapStyle"><i class="fa-solid fa-layer-group"></i> Satellite</button>
                 <button type="button" class="layer-btn" id="btnTogglePlayback"><i class="fa-solid fa-play"></i> Playback</button>
+                <button type="button" class="layer-btn" id="btnFollowVehicle" style="border-color:#20C997; color:#20C997;"><i class="fa-solid fa-location-crosshairs"></i> Follow Car</button>
                 <button type="button" class="layer-btn" id="btnToggleFullView"><i class="fa-solid fa-expand"></i> Full View</button>
             </div>
 
@@ -797,7 +798,7 @@
                         </li>
                     </ul>
                     <div class="pagination">
-                        <span id="paginationInfo">0 vehicles • Polling every 15s</span>
+                        <span id="paginationInfo">0 vehicles • Polling every 4s</span>
                         <div class="page-arrows">
                             <span id="lastSyncBadge" style="font-size: 11px; color: var(--text-secondary);">--:--:--</span>
                         </div>
@@ -933,7 +934,9 @@
 
     <script>
     (function () {
-        const POLL_INTERVAL_MS = 15000;
+        const POLL_INTERVAL_MS = 4000;
+        let followSelected = true;
+        const markerAnimations = {};
         const streetLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
             attribution: 'Tiles &copy; Esri',
             maxZoom: 19
@@ -987,7 +990,7 @@
                     </div>
                     <div style="position:relative; width:32px; height:32px; display:flex; align-items:center; justify-content:center;">
                         ${v.is_online ? `<span style="position:absolute; inset:0; border-radius:50%; background:${color}; animation:t25Pulse 1.8s infinite;"></span>` : ''}
-                        <span style="width:26px; height:26px; border-radius:50%; background:${color}; border:2px solid #fff; box-shadow:0 2px 8px rgba(0,0,0,0.6); display:flex; align-items:center; justify-content:center;">
+                        <span style="width:26px; height:26px; border-radius:50%; background:${color}; border:2px solid #fff; box-shadow:0 2px 8px rgba(0,0,0,0.6); display:flex; align-items:center; justify-content:center; transform:rotate(${Number(v.angle || 0)}deg); transition:transform 0.4s ease;">
                             <i class="fa-solid fa-car" style="font-size:12px; color:#fff;"></i>
                         </span>
                     </div>
@@ -1178,17 +1181,41 @@
             });
         }
 
+        function animateMarkerTo(id, marker, targetPos, durationMs = 1000) {
+            if (markerAnimations[id]) {
+                cancelAnimationFrame(markerAnimations[id]);
+            }
+            const start = marker.getLatLng();
+            if (start.lat === targetPos[0] && start.lng === targetPos[1]) return;
+            const startTime = performance.now();
+            function step(now) {
+                const t = Math.min(1, (now - startTime) / durationMs);
+                const lat = start.lat + (targetPos[0] - start.lat) * t;
+                const lng = start.lng + (targetPos[1] - start.lng) * t;
+                marker.setLatLng([lat, lng]);
+                if (t < 1) {
+                    markerAnimations[id] = requestAnimationFrame(step);
+                } else {
+                    delete markerAnimations[id];
+                }
+            }
+            markerAnimations[id] = requestAnimationFrame(step);
+        }
+
         function updateMapMarkers(vehicles) {
             vehicles.forEach(v => {
                 if (v.latitude === null || v.longitude === null) return;
                 const pos = [v.latitude, v.longitude];
                 if (markers[v.id]) {
-                    markers[v.id].setLatLng(pos);
                     markers[v.id].setIcon(makeVehicleIcon(v));
+                    animateMarkerTo(v.id, markers[v.id], pos, 1000);
                 } else {
                     const m = L.marker(pos, { icon: makeVehicleIcon(v) }).addTo(map);
                     m.on('click', () => selectVehicle(v.id, true));
                     markers[v.id] = m;
+                }
+                if (followSelected && v.id === selectedVehicleId && !playbackTimer) {
+                    map.panTo(pos, { animate: true, duration: 0.8 });
                 }
             });
         }
@@ -1200,7 +1227,7 @@
             document.getElementById('fleetActiveCount').textContent = s.online;
             document.getElementById('fleetTotalCount').textContent = s.total;
             document.getElementById('fleetInactiveCount').textContent = s.offline;
-            document.getElementById('paginationInfo').textContent = `${s.total} vehicle(s) • Polling every 15s`;
+            document.getElementById('paginationInfo').textContent = `${s.total} vehicle(s) • Polling every 4s`;
             document.getElementById('lastSyncBadge').textContent = new Date().toLocaleTimeString();
 
             const pct = (n) => s.total > 0 ? ((n / s.total) * 100).toFixed(1) : '0.0';
@@ -1356,6 +1383,12 @@
                 }
             }
             heatOverlay.addTo(map);
+        });
+
+        document.getElementById('btnFollowVehicle').addEventListener('click', function () {
+            followSelected = !followSelected;
+            this.style.borderColor = followSelected ? '#20C997' : '';
+            this.style.color = followSelected ? '#20C997' : '';
         });
 
         // Full-view Map Toggle
