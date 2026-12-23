@@ -6,8 +6,10 @@ import socket
 import struct
 import sys
 from datetime import datetime, timezone as dt_timezone
+from functools import wraps
 
 from django.contrib.auth import authenticate, login, logout as auth_logout, update_session_auth_hash
+from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -26,6 +28,18 @@ from .services import (
     sync_from_own_server,
 )
 from .teltonika import AVLRecord, build_codec8_packet
+
+
+logger = None
+
+
+def api_login_required(view_func):
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return JsonResponse({'error': 'Authentication required.'}, status=401)
+        return view_func(request, *args, **kwargs)
+    return _wrapped
 
 
 def _heading_label(angle: int) -> str:
@@ -70,6 +84,7 @@ def _vehicle_distance_km(vehicle: Vehicle) -> float:
     return round(total, 2)
 
 
+@api_login_required
 def api_live_vehicles(request):
     """Return live fleet telemetry, summary stats, alerts, and recent activity."""
     if 'test' not in sys.argv:
@@ -184,6 +199,7 @@ def api_live_vehicles(request):
     })
 
 
+@api_login_required
 def api_vehicle_history(request, vehicle_id):
     """Return GPS breadcrumbs for a single vehicle: today's data if available, otherwise last active day."""
     vehicle = get_object_or_404(Vehicle, pk=vehicle_id)
@@ -314,6 +330,7 @@ def api_ingest_telemetry(request):
     }, status=201)
 
 
+@api_login_required
 @csrf_exempt
 @require_POST
 def api_create_vehicle(request):
@@ -371,6 +388,7 @@ def api_create_vehicle(request):
     }, status=201)
 
 
+@api_login_required
 @csrf_exempt
 @require_POST
 def api_test_vehicle_ping(request, vehicle_id):
@@ -439,6 +457,7 @@ def api_test_vehicle_ping(request, vehicle_id):
     })
 
 
+@api_login_required
 def api_drivers(request):
     """Return real driver accounts and their assigned vehicles."""
     drivers = Account.objects.filter(role='driver').prefetch_related('vehicles')
@@ -470,6 +489,7 @@ def api_drivers(request):
     })
 
 
+@api_login_required
 def api_trips(request):
     """Return real vehicle trip summaries derived from recorded TelemetryRecord points, optionally filtered by start/end datetime."""
     if 'test' not in sys.argv:
@@ -582,6 +602,7 @@ def api_trips(request):
     })
 
 
+@api_login_required
 def api_geofences(request):
     """Return all geofences, vehicles inside/outside each, and fleet geofence compliance status."""
     if 'test' not in sys.argv:
@@ -648,6 +669,7 @@ def api_geofences(request):
     })
 
 
+@api_login_required
 @csrf_exempt
 @require_POST
 def api_create_geofence(request):
@@ -682,6 +704,7 @@ def api_create_geofence(request):
     }, status=201)
 
 
+@api_login_required
 def api_alerts(request):
     """Return real alerts from the database (evaluating maintenance & fuel conditions)."""
     evaluate_fleet_alerts()
@@ -714,6 +737,7 @@ def api_alerts(request):
     })
 
 
+@api_login_required
 @csrf_exempt
 @require_POST
 def api_resolve_alert(request, alert_id):
@@ -835,6 +859,7 @@ def _collect_fleet_reports():
     }
 
 
+@api_login_required
 def api_reports(request):
     """Return real fleet summary and traveling, parking, daily mileage, and fuel reports."""
     if 'test' not in sys.argv:
@@ -842,6 +867,7 @@ def api_reports(request):
     return JsonResponse(_collect_fleet_reports())
 
 
+@api_login_required
 def api_maintenance(request):
     """Return real maintenance records."""
     records = MaintenanceRecord.objects.select_related('vehicle').all()
@@ -868,6 +894,7 @@ def api_maintenance(request):
     })
 
 
+@api_login_required
 @csrf_exempt
 @require_POST
 def api_create_maintenance(request):
@@ -893,6 +920,7 @@ def api_create_maintenance(request):
         return JsonResponse({'error': 'Invalid maintenance payload'}, status=400)
 
 
+@api_login_required
 def api_devices(request):
     """Return real FMB920 device telemetry synced from own_server."""
     if 'test' not in sys.argv:
@@ -929,6 +957,7 @@ def api_devices(request):
     })
 
 
+@api_login_required
 def api_users(request):
     """Return real Account users."""
     users = Account.objects.all().order_by('-date_joined')
@@ -958,17 +987,40 @@ def api_users(request):
     })
 
 
+@api_login_required
 @csrf_exempt
 @require_POST
 def api_create_user(request):
     try:
         payload = json.loads(request.body.decode('utf-8'))
         username = str(payload.get('username', '')).strip()
-        password = str(payload.get('password', 'Track@1234')).strip()
+        role = payload.get('role', 'driver')
+        if role not in ('admin', 'driver'):
+            role = 'driver'
+        raw_password = str(payload.get('password', '')).strip()
+        confirm_password = str(payload.get('confirm_password', '')).strip()
+
         if not username:
-            return JsonResponse({'error': 'username is required'}, status=400)
+            return JsonResponse({'error': 'Username is required.'}, status=400)
         if Account.objects.filter(username=username).exists():
-            return JsonResponse({'error': 'Username already exists'}, status=409)
+            return JsonResponse({'error': 'Username already exists.'}, status=409)
+
+        if role == 'admin':
+            if len(raw_password) < 6:
+                return JsonResponse({'error': 'Admin password must be at least 6 characters.'}, status=400)
+            if raw_password != confirm_password:
+                return JsonResponse({'error': 'Admin passwords do not match.'}, status=400)
+            password = raw_password
+        else:
+            if raw_password:
+                if len(raw_password) < 6:
+                    return JsonResponse({'error': 'Password must be at least 6 characters.'}, status=400)
+                if confirm_password and raw_password != confirm_password:
+                    return JsonResponse({'error': 'Passwords do not match.'}, status=400)
+                password = raw_password
+            else:
+                password = 'Track@1234'
+
         user = Account.objects.create_user(
             username=username,
             password=password,
@@ -976,8 +1028,10 @@ def api_create_user(request):
             last_name=str(payload.get('last_name', '')).strip(),
             email=str(payload.get('email', '')).strip(),
             phone=str(payload.get('phone', '')).strip(),
-            role=payload.get('role', 'driver'),
+            role=role,
             status=payload.get('status', 'approved'),
+            is_staff=(role == 'admin'),
+            is_superuser=(role == 'admin'),
         )
         return JsonResponse({'status': 'ok', 'id': user.id, 'username': user.username}, status=201)
     except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
@@ -1012,6 +1066,7 @@ def api_change_password(request):
     return JsonResponse({'status': 'ok', 'message': 'Password updated successfully.'})
 
 
+@api_login_required
 @csrf_exempt
 @require_POST
 def api_update_fuel(request, vehicle_id):
@@ -1029,6 +1084,7 @@ def api_update_fuel(request, vehicle_id):
     return JsonResponse({'status': 'ok', 'plate_number': vehicle.plate_number, 'fuel_level': fuel})
 
 
+@api_login_required
 @csrf_exempt
 @require_POST
 def api_generate_report_alert(request):
@@ -1059,6 +1115,7 @@ def api_generate_report_alert(request):
     return JsonResponse({'status': 'ok', 'message': summary_msg}, status=201)
 
 
+@api_login_required
 def api_export_reports_csv(request):
     """Download a live CSV fleet report (overview, traveling, parking, mileage, or fuel)."""
     if 'test' not in sys.argv:
@@ -1095,6 +1152,7 @@ def api_export_reports_csv(request):
     return response
 
 
+@api_login_required
 @csrf_exempt
 @require_POST
 def api_update_vehicle(request, vehicle_id):
@@ -1132,6 +1190,7 @@ def api_update_vehicle(request, vehicle_id):
     return JsonResponse({'status': 'ok', 'id': vehicle.id, 'plate_number': vehicle.plate_number})
 
 
+@api_login_required
 @csrf_exempt
 @require_POST
 def api_delete_vehicle(request, vehicle_id):
@@ -1143,6 +1202,7 @@ def api_delete_vehicle(request, vehicle_id):
     return JsonResponse({'status': 'ok'})
 
 
+@api_login_required
 @csrf_exempt
 @require_POST
 def api_update_user(request, user_id):
@@ -1167,8 +1227,20 @@ def api_update_user(request, user_id):
         user.email = str(payload['email']).strip()
     if payload.get('role') in ('admin', 'driver'):
         user.role = payload['role']
+        user.is_staff = (user.role == 'admin')
+        user.is_superuser = (user.role == 'admin')
     if payload.get('status') in ('pending', 'approved', 'suspended'):
         user.status = payload['status']
+
+    new_pw = str(payload.get('password', '')).strip()
+    confirm_pw = str(payload.get('confirm_password', '')).strip()
+    if new_pw:
+        if len(new_pw) < 6:
+            return JsonResponse({'error': 'Password must be at least 6 characters.'}, status=400)
+        if new_pw != confirm_pw:
+            return JsonResponse({'error': 'Passwords do not match.'}, status=400)
+        user.set_password(new_pw)
+
     user.save()
 
     if 'assigned_vehicle_id' in payload:
@@ -1180,6 +1252,7 @@ def api_update_user(request, user_id):
     return JsonResponse({'status': 'ok', 'id': user.id})
 
 
+@api_login_required
 @csrf_exempt
 @require_POST
 def api_delete_user(request, user_id):
@@ -1188,6 +1261,7 @@ def api_delete_user(request, user_id):
     return JsonResponse({'status': 'ok'})
 
 
+@api_login_required
 @csrf_exempt
 @require_POST
 def api_update_geofence(request, geofence_id):
@@ -1208,6 +1282,7 @@ def api_update_geofence(request, geofence_id):
     return JsonResponse({'status': 'ok', 'id': g.id})
 
 
+@api_login_required
 @csrf_exempt
 @require_POST
 def api_delete_geofence(request, geofence_id):
@@ -1216,6 +1291,7 @@ def api_delete_geofence(request, geofence_id):
     return JsonResponse({'status': 'ok'})
 
 
+@api_login_required
 @csrf_exempt
 @require_POST
 def api_update_maintenance(request, record_id):
@@ -1236,6 +1312,7 @@ def api_update_maintenance(request, record_id):
     return JsonResponse({'status': 'ok', 'id': rec.id})
 
 
+@api_login_required
 @csrf_exempt
 @require_POST
 def api_delete_maintenance(request, record_id):
@@ -1250,62 +1327,91 @@ def api_delete_maintenance(request, record_id):
 ###################################################################
 
 def login_view(request):
+    next_url = request.POST.get("next") or request.GET.get("next") or ""
+    if request.user.is_authenticated:
+        return redirect(next_url or "dashboard")
+
     if request.method == "POST":
-        username = request.POST.get("username", "").strip()
+        identifier = request.POST.get("username", "").strip()
         password = request.POST.get("password", "")
-        user = authenticate(request, username=username, password=password)
+        user = authenticate(request, username=identifier, password=password)
+        if user is None and identifier:
+            matched = Account.objects.filter(email__iexact=identifier).first()
+            if matched is not None:
+                user = authenticate(request, username=matched.username, password=password)
         if user is not None:
             login(request, user)
-            return redirect("dashboard")
-        if not Account.objects.exists():
-            return redirect("dashboard")
-        return render(request, "register/index.html", {"error": "Invalid username or password."})
+            return redirect(next_url or "dashboard")
+        return render(
+            request,
+            "register/index.html",
+            {"error": "Invalid username/email or password.", "next": next_url},
+        )
 
-    return render(request, "register/index.html")
+    return render(request, "register/index.html", {"next": next_url})
 
 
+@login_required(login_url='login')
 def dashboard_view(request):
     return render(request, 'gpsAd/index.html')
 
 
+@login_required(login_url='login')
 def liverack_view(request):
     return render(request, 'gpsAd/livetracking.html')
 
 
+@login_required(login_url='login')
 def vehicles_view(request):
     return render(request, 'gpsAd/vehicles.html')
 
+
+@login_required(login_url='login')
 def drivers_view(request):
     return render(request, 'gpsAd/drivers.html')
 
+
+@login_required(login_url='login')
 def trips_view(request):
     return render(request, 'gpsAd/trips.html')
 
+
+@login_required(login_url='login')
 def geofences_view(request):
     return render(request, 'gpsAd/geofences.html')
 
+
+@login_required(login_url='login')
 def alerts_view(request):
     return render(request, 'gpsAd/alert.html')
 
+
+@login_required(login_url='login')
 def reports_view(request):
     return render(request, 'gpsAd/reports.html')
 
+
+@login_required(login_url='login')
 def maintenance_view(request):
     return render(request, 'gpsAd/maintenance.html')
 
 
+@login_required(login_url='login')
 def fuel_monitoring_view(request):
     return render(request, 'gpsAd/fuel_monitoring.html')
 
 
+@login_required(login_url='login')
 def device_management_view(request):
     return render(request, 'gpsAd/management.html')
 
 
+@login_required(login_url='login')
 def users_view(request):
     return render(request, 'gpsAd/users.html')
 
 
+@login_required(login_url='login')
 def settings_view(request):
     return render(request, 'gpsAd/settings.html')
 

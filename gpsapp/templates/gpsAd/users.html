@@ -464,7 +464,8 @@
         <div class="card" style="padding:16px;"><small style="color:#9ca3af;">Approved</small><h3 id="uApproved" style="font-size:24px; margin-top:6px;">0</h3></div>
     </section>
     <div class="card" style="padding:20px; margin-bottom:20px;">
-        <h4 style="margin-bottom:12px;">Create User / Driver</h4>
+        <h4 style="margin-bottom:12px;">Create User / Admin</h4>
+        <div id="userFormFeedback" style="display:none; margin-bottom:12px; padding:10px 12px; border-radius:8px; font-size:13px;"></div>
         <form id="userForm" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
             <input id="uUsername" placeholder="Username *" required style="padding:10px 12px; border-radius:8px; border:1px solid #263148; background:#0b0e14; color:#fff;">
             <input id="uFirst" placeholder="Full Name" style="padding:10px 12px; border-radius:8px; border:1px solid #263148; background:#0b0e14; color:#fff;">
@@ -474,6 +475,8 @@
                 <option value="driver">Driver</option>
                 <option value="admin">Admin</option>
             </select>
+            <input id="uPassword" type="password" minlength="6" placeholder="Admin Password *" style="display:none; padding:10px 12px; border-radius:8px; border:1px solid #2F6BF2; background:#0b0e14; color:#fff;">
+            <input id="uConfirmPassword" type="password" minlength="6" placeholder="Confirm Password *" style="display:none; padding:10px 12px; border-radius:8px; border:1px solid #2F6BF2; background:#0b0e14; color:#fff;">
             <button type="submit" style="padding:10px 16px; border-radius:8px; border:none; background:#2F6BF2; color:#fff; font-weight:600; cursor:pointer;">Add User</button>
         </form>
     </div>
@@ -527,14 +530,59 @@
                 { name: 'phone', label: 'Phone', value: u.phone === '--' ? '' : u.phone },
                 { name: 'email', label: 'Email', type: 'email', value: u.email === '--' ? '' : u.email },
                 { name: 'role', label: 'Role', type: 'select', value: u.role, options: [{ value: 'driver', label: 'Driver' }, { value: 'admin', label: 'Admin' }] },
-                { name: 'status', label: 'Status', type: 'select', value: u.status, options: [{ value: 'approved', label: 'Approved' }, { value: 'pending', label: 'Pending' }, { value: 'suspended', label: 'Suspended' }] }
+                { name: 'status', label: 'Status', type: 'select', value: u.status, options: [{ value: 'approved', label: 'Approved' }, { value: 'pending', label: 'Pending' }, { value: 'suspended', label: 'Suspended' }] },
+                { name: 'password', label: 'New Password (optional)', type: 'password', value: '' },
+                { name: 'confirm_password', label: 'Confirm New Password', type: 'password', value: '' }
             ],
             onDone: loadUsers
         });
     };
+
+    const roleSelect = document.getElementById('uRole');
+    const pwInput = document.getElementById('uPassword');
+    const confirmPwInput = document.getElementById('uConfirmPassword');
+    const feedbackEl = document.getElementById('userFormFeedback');
+
+    function syncRolePasswordFields() {
+        const isAdmin = roleSelect.value === 'admin';
+        pwInput.style.display = isAdmin ? 'block' : 'none';
+        confirmPwInput.style.display = isAdmin ? 'block' : 'none';
+        pwInput.required = isAdmin;
+        confirmPwInput.required = isAdmin;
+        if (!isAdmin) {
+            pwInput.value = '';
+            confirmPwInput.value = '';
+        }
+    }
+    roleSelect.addEventListener('change', syncRolePasswordFields);
+    syncRolePasswordFields();
+
+    function showUserFeedback(msg, isError) {
+        feedbackEl.style.display = 'block';
+        feedbackEl.style.background = isError ? 'rgba(239,68,68,0.15)' : 'rgba(32,201,151,0.15)';
+        feedbackEl.style.color = isError ? '#fca5a5' : '#20c997';
+        feedbackEl.textContent = msg;
+    }
+
     document.getElementById('userForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        await fetch('/api/users/create/', {
+        feedbackEl.style.display = 'none';
+        const role = roleSelect.value;
+        const password = pwInput.value;
+        const confirmPassword = confirmPwInput.value;
+
+        if (role === 'admin') {
+            if (password.length < 6) {
+                showUserFeedback('Admin password must be at least 6 characters.', true);
+                return;
+            }
+            if (password !== confirmPassword) {
+                showUserFeedback('Admin passwords do not match.', true);
+                return;
+            }
+        }
+
+        const res = await fetch('/api/users/create/', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -542,76 +590,24 @@
                 first_name: document.getElementById('uFirst').value,
                 phone: document.getElementById('uPhone').value,
                 email: document.getElementById('uEmail').value,
-                role: document.getElementById('uRole').value
+                role: role,
+                password: password,
+                confirm_password: confirmPassword
             })
         });
+        const data = await res.json();
+        if (!res.ok) {
+            showUserFeedback(data.error || 'Could not create user.', true);
+            return;
+        }
+        showUserFeedback(`Account "${data.username}" created successfully.`, false);
         e.target.reset();
+        syncRolePasswordFields();
         loadUsers();
     });
     loadUsers();
     </script>
 </main>
-  </div>
-
-  <div id="addUserModal" class="modal-overlay">
-    <div class="modal-card">
-      <div class="modal-title-area">
-        <h3>Add New Fleet User</h3>
-        <a href="#" class="modal-close-btn"><i class="fa-solid fa-xmark"></i></a>
-      </div>
-      
-      <form class="modal-form" onsubmit="event.preventDefault(); window.location.hash='#';">
-        <div class="form-row">
-          <div class="form-field">
-            <label for="firstName">First Name</label>
-            <input type="text" id="firstName" placeholder="e.g. Sager" required>
-          </div>
-          <div class="form-field">
-            <label for="lastName">Last Name</label>
-            <input type="text" id="lastName" placeholder="e.g. Smith" required>
-          </div>
-        </div>
-
-        <div class="form-field">
-          <label for="email">Email Address</label>
-          <input type="email" id="email" placeholder="name@company.com" required>
-        </div>
-
-        <div class="form-row">
-          <div class="form-field">
-            <label for="userRole">Account Role</label>
-            <select id="userRole">
-              <option value="Driver">Driver</option>
-              <option value="Admin">Admin</option>
-              <option value="Dispatcher">Dispatcher</option>
-              <option value="Support">Support</option>
-            </select>
-          </div>
-          <div class="form-field">
-            <label for="dept">Department</label>
-            <select id="dept">
-              <option value="Fleet">Fleet</option>
-              <option value="Operations">Operations</option>
-              <option value="Management">Management</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="form-field">
-          <label for="status">Initial Status</label>
-          <select id="status">
-            <option value="Active">Active (Green)</option>
-            <option value="Idle">Idle (Blue)</option>
-            <option value="Inactive">Inactive (Red)</option>
-          </select>
-        </div>
-
-        <div class="modal-actions">
-          <a href="#" class="btn-secondary">Cancel</a>
-          <button type="submit" class="btn-primary">Create User Account</button>
-        </div>
-      </form>
-    </div>
   </div>
 
     {% include 'gpsAd/_mobile_nav.html' %}

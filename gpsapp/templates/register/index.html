@@ -337,6 +337,7 @@
 
                     <form method="POST" action="{% url 'login' %}" id="loginForm">
                         {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ next|default:'' }}">
 
                         <div class="mui-field">
                             <input

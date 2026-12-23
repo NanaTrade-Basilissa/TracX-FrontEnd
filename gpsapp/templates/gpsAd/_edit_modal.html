@@ -1,6 +1,6 @@
 <!-- Shared Reusable Edit & Delete Modal -->
 <div id="t25EditModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.72); z-index:9999; align-items:center; justify-content:center; padding:18px;">
-    <div class="modal-content" style="background:#151c2c; border:1px solid #263148; border-radius:14px; width:100%; max-width:460px; padding:24px; color:#fff; box-shadow:0 20px 50px rgba(0,0,0,0.5);">
+    <div class="modal-content" style="background:#151c2c; border:1px solid #263148; border-radius:14px; width:100%; max-width:500px; max-height:90vh; overflow-y:auto; padding:24px; color:#fff; box-shadow:0 20px 50px rgba(0,0,0,0.5);">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
             <h3 id="t25EditTitle" style="font-size:17px; display:flex; align-items:center; gap:10px;">
                 <i class="fa-solid fa-pen-to-square" style="color:#2F6BF2;"></i> Edit Item
@@ -42,6 +42,8 @@
 
     document.getElementById('t25EditClose').addEventListener('click', close);
     document.getElementById('t25EditCancelBtn').addEventListener('click', close);
+    modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modal.style.display === 'flex') close(); });
 
     window.openEditModal = function (options) {
         cfg = options;
@@ -59,9 +61,10 @@
                     <select name="${f.name}" style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid #263148; background:#0b0e14; color:#fff; font-size:13px;">${opts}</select>
                 </div>`;
             }
+            const stepAttr = f.type === 'number' ? 'step="any"' : '';
             return `<div style="margin-bottom:13px;">
                 <label style="display:block; font-size:12px; color:#8a99ad; margin-bottom:5px;">${f.label}</label>
-                <input type="${f.type || 'text'}" step="any" name="${f.name}" value="${val}" ${f.required ? 'required' : ''}
+                <input type="${f.type || 'text'}" ${stepAttr} name="${f.name}" value="${val}" ${f.required ? 'required' : ''}
                     style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid #263148; background:#0b0e14; color:#fff; font-size:13px;">
             </div>`;
         }).join('');
@@ -77,33 +80,61 @@
         const payload = {};
         new FormData(form).forEach((v, k) => { payload[k] = v; });
 
-        const res = await fetch(cfg.saveUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-            errEl.textContent = data.error || 'Could not save changes.';
-            errEl.style.display = 'block';
-            return;
+        if (payload.password) {
+            if (payload.password.length < 6) {
+                errEl.textContent = 'Password must be at least 6 characters.';
+                errEl.style.display = 'block';
+                return;
+            }
+            if ('confirm_password' in payload && payload.password !== payload.confirm_password) {
+                errEl.textContent = 'Passwords do not match.';
+                errEl.style.display = 'block';
+                return;
+            }
         }
-        const cb = cfg.onDone;
-        close();
-        if (typeof cb === 'function') cb();
+
+        const submitBtn = form.querySelector('button[type="submit"]');
+        const prevText = submitBtn.textContent;
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Saving...';
+
+        try {
+            const res = await fetch(cfg.saveUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                errEl.textContent = data.error || 'Could not save changes.';
+                errEl.style.display = 'block';
+                return;
+            }
+            const cb = cfg.onDone;
+            close();
+            if (typeof cb === 'function') cb();
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.textContent = prevText;
+        }
     });
 
     delBtn.addEventListener('click', async () => {
         if (!cfg || !cfg.deleteUrl) return;
-        const res = await fetch(cfg.deleteUrl, { method: 'POST' });
-        if (!res.ok) {
-            errEl.textContent = 'Could not delete item.';
-            errEl.style.display = 'block';
-            return;
+        delBtn.disabled = true;
+        try {
+            const res = await fetch(cfg.deleteUrl, { method: 'POST' });
+            if (!res.ok) {
+                errEl.textContent = 'Could not delete item.';
+                errEl.style.display = 'block';
+                return;
+            }
+            const cb = cfg.onDone;
+            close();
+            if (typeof cb === 'function') cb();
+        } finally {
+            delBtn.disabled = false;
         }
-        const cb = cfg.onDone;
-        close();
-        if (typeof cb === 'function') cb();
     });
 })();
 </script>
