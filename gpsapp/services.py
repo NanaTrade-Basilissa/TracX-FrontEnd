@@ -229,10 +229,10 @@ def _own_server_headers() -> dict[str, str]:
     return headers
 
 
-def register_device_on_own_server(imei: str, name: str) -> None:
+def register_device_on_own_server(imei: str, name: str, device_type: str = 'teltonika') -> None:
     """Register a vehicle's IMEI on the Node.js own_server REST API."""
     base_url = _own_server_url()
-    payload = json.dumps({'id': imei, 'name': name, 'type': 'teltonika'}).encode('utf-8')
+    payload = json.dumps({'id': imei, 'name': name, 'type': device_type}).encode('utf-8')
     req = urllib.request.Request(
         f"{base_url}/api/devices",
         data=payload,

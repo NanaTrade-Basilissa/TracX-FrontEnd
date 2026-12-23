@@ -363,3 +363,82 @@ class OwnServerSyncTests(TestCase):
         # Verify ONLINE_TIMEOUT_SECONDS controls is_online
         with patch.dict(os.environ, {'ONLINE_TIMEOUT_SECONDS': '300'}):
             self.assertFalse(active_vehicle.is_online)
+
+    def test_sinotrack_vehicle_creation_and_sync(self):
+        user = Account.objects.create_user(
+            username='sino_admin',
+            password='Pass1234',
+            role='admin',
+            status='approved',
+        )
+        self.client.force_login(user)
+
+        res = self.client.post(
+            reverse('api_create_vehicle'),
+            data=json.dumps({
+                'plate_number': 'GT-SINO-26',
+                'name': 'Delivery Van',
+                'imei': '9170921840',
+                'tracker_type': 'sinotrack',
+                'fuel_level': 65,
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(res.status_code, 201)
+        data = res.json()
+        self.assertEqual(data['connection_info']['tcp_port'], 5013)
+        self.assertEqual(data['connection_info']['protocol'], 'H02 (SinoTrack TCP)')
+        self.assertEqual(data['connection_info']['tracker_type'], 'sinotrack')
+
+        now = timezone.now()
+        mock_payload = {
+            'count': 1,
+            'devices': [
+                {
+                    'id': '9170921840',
+                    'type': 'sinotrack',
+                    'status': 'online',
+                    'lastSeenAt': now.isoformat(),
+                    'lastLocation': {
+                        'lat': 5.6037,
+                        'lng': -0.187,
+                        'speed': 40.0,
+                        'heading': 87,
+                        'seenAt': now.isoformat(),
+                    },
+                    'telemetry': {
+                        'protocol': 'h02-ascii',
+                        'command': 'V1',
+                        'fix': 'A',
+                        'statusHex': 'FFFFFBFF',
+                        'ignition': True,
+                    },
+                    'updatedAt': now.isoformat(),
+                },
+            ],
+        }
+
+        class FakeResp:
+            def __init__(self, payload):
+                self._raw = json.dumps(payload).encode('utf-8')
+
+            def read(self):
+                return self._raw
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+        with patch('gpsapp.services.urllib.request.urlopen', return_value=FakeResp(mock_payload)):
+            synced = sync_from_own_server()
+
+        self.assertEqual(synced, 1)
+        vehicle = Vehicle.objects.get(imei='9170921840')
+        self.assertTrue(vehicle.is_online)
+        self.assertAlmostEqual(vehicle.last_latitude, 5.6037, places=4)
+        self.assertAlmostEqual(vehicle.last_longitude, -0.187, places=4)
+        self.assertEqual(vehicle.last_speed, 40.0)
+        self.assertEqual(vehicle.last_angle, 87)
+        self.assertTrue(vehicle.ignition)

@@ -344,11 +344,14 @@ def api_create_vehicle(request):
     name = str(payload.get('name', '')).strip()
     imei = str(payload.get('imei', '')).strip()
     fuel_raw = payload.get('fuel_level')
+    raw_tracker_type = str(payload.get('tracker_type', 'teltonika')).strip().lower()
+    tracker_type = 'sinotrack' if raw_tracker_type == 'sinotrack' else 'teltonika'
+    default_name = 'SinoTrack GPS' if tracker_type == 'sinotrack' else 'Teltonika FMB920'
 
     if not plate_number:
         return JsonResponse({'error': 'Plate number is required.'}, status=400)
     if not imei or not imei.isdigit() or not (10 <= len(imei) <= 20):
-        return JsonResponse({'error': 'Valid numeric IMEI (10-20 digits, e.g. 15 digits for FMB920) is required.'}, status=400)
+        return JsonResponse({'error': 'Valid numeric IMEI / Device ID (10-20 digits) is required.'}, status=400)
 
     fuel_level = None
     if fuel_raw not in (None, ''):
@@ -360,7 +363,7 @@ def api_create_vehicle(request):
     try:
         vehicle = Vehicle.objects.create(
             plate_number=plate_number,
-            name=name or 'Teltonika FMB920',
+            name=name or default_name,
             imei=imei,
             fuel_level=fuel_level,
         )
@@ -368,9 +371,16 @@ def api_create_vehicle(request):
         return JsonResponse({'error': 'A vehicle with this plate number or IMEI already exists.'}, status=409)
 
     if 'test' not in sys.argv:
-        register_device_on_own_server(imei=vehicle.imei, name=vehicle.name or vehicle.plate_number)
+        register_device_on_own_server(
+            imei=vehicle.imei,
+            name=vehicle.name or vehicle.plate_number,
+            device_type=tracker_type,
+        )
 
-    tcp_port = int(os.environ.get('TELTONIKA_PORT', '5027'))
+    teltonika_port = int(os.environ.get('TELTONIKA_PORT', '5027'))
+    sinotrack_port = int(os.environ.get('SINOTRACK_PORT', '5013'))
+    tcp_port = sinotrack_port if tracker_type == 'sinotrack' else teltonika_port
+    protocol = 'H02 (SinoTrack TCP)' if tracker_type == 'sinotrack' else 'Codec 8 / Codec 8 Extended'
     return JsonResponse({
         'status': 'ok',
         'vehicle': {
@@ -379,10 +389,12 @@ def api_create_vehicle(request):
             'name': vehicle.name,
             'imei': vehicle.imei,
             'fuel_level': vehicle.fuel_level,
+            'tracker_type': tracker_type,
         },
         'connection_info': {
             'tcp_port': tcp_port,
-            'protocol': 'Codec 8 / Codec 8 Extended',
+            'protocol': protocol,
+            'tracker_type': tracker_type,
             'send_period_sec': 15,
         },
     }, status=201)
