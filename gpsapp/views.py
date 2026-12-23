@@ -22,6 +22,7 @@ from .services import (
     build_vehicle_segments,
     delete_device_on_own_server,
     evaluate_fleet_alerts,
+    fetch_device_from_own_server,
     register_device_on_own_server,
     save_avl_records,
     send_tracking_ping_to_own_server,
@@ -405,67 +406,47 @@ def api_create_vehicle(request):
 @require_POST
 def api_test_vehicle_ping(request, vehicle_id):
     """
-    Send a test Codec 8 packet to the local Teltonika TCP listener (or save directly if TCP isn't running)
-    so the user can immediately verify tracker-to-server-to-UI communication.
+    Check whether a real tracker with this IMEI/Device ID has actually sent
+    live packets to the Railway server — never fabricates fake GPS data.
     """
     vehicle = get_object_or_404(Vehicle, pk=vehicle_id)
-    tcp_port = int(os.environ.get('TELTONIKA_PORT', '5027'))
 
-    rec = AVLRecord(
-        timestamp=datetime.now(tz=dt_timezone.utc),
-        priority=1,
-        longitude=-0.1870,
-        latitude=5.6037,
-        altitude=25,
-        angle=45,
-        satellites=11,
-        speed=48,
-        event_io_id=0,
-        io_data={'239': 1, '66': 13200, '67': 4100},
-    )
+    if 'test' not in sys.argv:
+        sync_from_own_server()
 
-    via = 'tcp'
-    if 'test' in sys.argv:
-        via = 'direct'
-        save_avl_records(vehicle, [rec])
-    else:
-        try:
-            with socket.create_connection(('127.0.0.1', tcp_port), timeout=3) as sock:
-                imei_bytes = vehicle.imei.encode('ascii')
-                sock.sendall(struct.pack('>H', len(imei_bytes)) + imei_bytes)
-                ack = sock.recv(1)
-                if ack != b'\x01':
-                    return JsonResponse({'error': f'TCP handshake rejected ({ack!r})'}, status=502)
-                sock.sendall(build_codec8_packet([rec]))
-                resp = sock.recv(4)
-                if len(resp) != 4 or struct.unpack('>I', resp)[0] < 1:
-                    return JsonResponse({'error': 'TCP server did not acknowledge AVL packet'}, status=502)
-        except OSError:
-            # Fallback to Railway own_server HTTP API, then direct local save
-            pinged = send_tracking_ping_to_own_server(
-                vehicle.imei,
-                {
-                    'lat': rec.latitude,
-                    'lng': rec.longitude,
-                    'speed': rec.speed,
-                    'heading': rec.angle,
-                    'altitude': rec.altitude,
-                    'recordedAt': rec.timestamp.isoformat(),
-                    'name': vehicle.name or vehicle.plate_number,
-                    'type': 'teltonika',
-                },
-            )
-            via = 'own_server' if pinged else 'direct'
-            save_avl_records(vehicle, [rec])
+    live_dev = fetch_device_from_own_server(vehicle.imei)
+    vehicle.refresh_from_db()
+
+    has_live_data = bool(
+        live_dev
+        and (live_dev.get('lastSeenAt') or (live_dev.get('lastLocation') or {}).get('seenAt'))
+    ) or (vehicle.last_seen is not None)
+
+    if not has_live_data:
+        return JsonResponse(
+            {
+                'connected': False,
+                'is_online': False,
+                'error': (
+                    f'No live packets received yet from tracker ID {vehicle.imei}. '
+                    'For SinoTrack, make sure you used the 10-digit ID from RCONF/sticker '
+                    '(not the 15-digit IMEI), and verify SIM data and Railway server settings.'
+                ),
+            },
+            status=404,
+        )
 
     return JsonResponse({
         'status': 'ok',
-        'via': via,
+        'connected': True,
+        'is_online': vehicle.is_online,
+        'via': 'live',
         'plate_number': vehicle.plate_number,
         'imei': vehicle.imei,
-        'latitude': rec.latitude,
-        'longitude': rec.longitude,
-        'speed': rec.speed,
+        'latitude': vehicle.last_latitude,
+        'longitude': vehicle.last_longitude,
+        'speed': round(vehicle.last_speed or 0.0, 1),
+        'last_seen_ago': _human_ago(vehicle.last_seen),
     })
 
 

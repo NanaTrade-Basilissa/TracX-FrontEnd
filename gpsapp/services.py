@@ -261,6 +261,23 @@ def delete_device_on_own_server(imei: str) -> None:
         logger.debug("Could not delete device %s on own_server: %s", imei, exc)
 
 
+def fetch_device_from_own_server(imei: str) -> dict | None:
+    """Fetch a single device's real state from own_server (/api/devices/:id)."""
+    base_url = _own_server_url()
+    req = urllib.request.Request(
+        f"{base_url}/api/devices/{imei}",
+        headers=_own_server_headers(),
+        method='GET',
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            data = json.loads(resp.read().decode('utf-8'))
+            return data.get('device')
+    except Exception as exc:
+        logger.debug("Could not fetch device %s from own_server: %s", imei, exc)
+        return None
+
+
 def send_tracking_ping_to_own_server(imei: str, payload: dict) -> bool:
     """Forward a location ping to the Node.js own_server REST API."""
     base_url = _own_server_url()

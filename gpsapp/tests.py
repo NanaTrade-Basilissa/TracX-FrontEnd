@@ -442,3 +442,52 @@ class OwnServerSyncTests(TestCase):
         self.assertEqual(vehicle.last_speed, 40.0)
         self.assertEqual(vehicle.last_angle, 87)
         self.assertTrue(vehicle.ignition)
+
+    def test_live_connection_check_does_not_fake_online(self):
+        user = Account.objects.create_user(
+            username='check_admin',
+            password='Pass1234',
+            role='admin',
+            status='approved',
+        )
+        self.client.force_login(user)
+
+        unconnected = Vehicle.objects.create(
+            plate_number='GT-FAKE-26',
+            name='Wrong IMEI',
+            imei='861937085842699',
+        )
+        with patch('gpsapp.views.fetch_device_from_own_server', return_value=None):
+            res = self.client.post(reverse('api_test_vehicle_ping', args=[unconnected.id]))
+        self.assertEqual(res.status_code, 404)
+        self.assertFalse(res.json()['connected'])
+        unconnected.refresh_from_db()
+        self.assertIsNone(unconnected.last_seen)
+        self.assertFalse(unconnected.is_online)
+
+        now = timezone.now()
+        real_vehicle = Vehicle.objects.create(
+            plate_number='GT-REAL-26',
+            name='SinoTrack Real',
+            imei='9210259954',
+            last_latitude=5.7413433,
+            last_longitude=0.0383117,
+            last_speed=2.5,
+            last_seen=now,
+        )
+        with patch(
+            'gpsapp.views.fetch_device_from_own_server',
+            return_value={
+                'id': '9210259954',
+                'status': 'online',
+                'lastSeenAt': now.isoformat(),
+                'lastLocation': {'lat': 5.7413433, 'lng': 0.0383117, 'speed': 2.5, 'seenAt': now.isoformat()},
+            },
+        ):
+            res2 = self.client.post(reverse('api_test_vehicle_ping', args=[real_vehicle.id]))
+        self.assertEqual(res2.status_code, 200)
+        body = res2.json()
+        self.assertTrue(body['connected'])
+        self.assertTrue(body['is_online'])
+        self.assertAlmostEqual(body['latitude'], 5.7413433, places=5)
+        self.assertAlmostEqual(body['longitude'], 0.0383117, places=5)
