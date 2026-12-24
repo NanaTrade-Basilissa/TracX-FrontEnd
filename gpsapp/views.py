@@ -123,6 +123,8 @@ def api_live_vehicles(request):
 
         secs_ago = int((now - v.last_seen).total_seconds()) if v.last_seen else None
         driver_name = v.driver.get_full_name() or v.driver.username if v.driver else "Unassigned"
+        driver_phone = (v.driver.phone or '') if v.driver else ''
+        driver_email = (v.driver.email or '') if v.driver else ''
 
         vehicle_list.append({
             'id': v.id,
@@ -131,6 +133,8 @@ def api_live_vehicles(request):
             'imei': v.imei,
             'driver_id': v.driver_id,
             'driver': driver_name,
+            'driver_phone': driver_phone,
+            'driver_email': driver_email,
             'is_online': online,
             'latitude': v.last_latitude,
             'longitude': v.last_longitude,
@@ -552,8 +556,10 @@ def api_trips(request):
         trips.append({
             'vehicle_id': v.id,
             'plate_number': v.plate_number,
+            'name': v.name,
             'imei': v.imei,
             'driver': v.driver.get_full_name() or v.driver.username if v.driver else 'Unassigned',
+            'driver_phone': (v.driver.phone or '') if v.driver else '',
             'status': 'Active' if v.is_online and (v.ignition or (v.last_speed or 0) > 0) else 'Completed',
             'points_count': len(records),
             'distance_km': dist,

@@ -556,6 +556,20 @@
 
     <script>
     (function () {
+        const VEHICLE_COLORS = [
+            '#2F6BF2', '#10B981', '#F59E0B', '#A855F7',
+            '#EC4899', '#06B6D4', '#F97316', '#84CC16',
+            '#EF4444', '#14B8A6', '#6366F1', '#EAB308'
+        ];
+        const googleRoadsLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+            subdomains: ['0', '1', '2', '3'],
+            attribution: 'Map data &copy; Google',
+            maxZoom: 20
+        });
+        const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors',
+            maxZoom: 19
+        });
         const streetLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
             attribution: 'Tiles &copy; Esri',
             maxZoom: 19
@@ -564,34 +578,88 @@
             attribution: 'Tiles &copy; Esri',
             maxZoom: 19
         });
+        const satRoads = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', {
+            maxZoom: 19
+        });
         const satLabels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
             maxZoom: 19
         });
-        const satelliteHybrid = L.layerGroup([satImagery, satLabels]);
+        const satelliteHybrid = L.layerGroup([satImagery, satRoads, satLabels]);
 
-        const dashMap = L.map('dashMap', { zoomControl: true, layers: [streetLayer] }).setView([5.7414, 0.0382], 13);
-        L.control.layers({ 'Street Map': streetLayer, 'Satellite': satelliteHybrid }, null, { position: 'topright' }).addTo(dashMap);
+        const dashMap = L.map('dashMap', { zoomControl: true, layers: [googleRoadsLayer] }).setView([5.7414, 0.0382], 13);
+        L.control.layers({
+            'Google Road Map': googleRoadsLayer,
+            'Street Map (OSM)': osmLayer,
+            'Esri Street': streetLayer,
+            'Satellite + Roads': satelliteHybrid
+        }, null, { position: 'topright' }).addTo(dashMap);
 
         dashMap.on('baselayerchange', function (e) {
             const el = document.getElementById('dashMap');
-            if (e.name === 'Satellite') el.classList.add('satellite-active');
+            if (e.name.startsWith('Satellite')) el.classList.add('satellite-active');
             else el.classList.remove('satellite-active');
         });
 
         const markers = {};
+        const dashRoadNameCache = {};
+        const dashRoadNames = {};
         let initialFitDone = false;
+        let currentDashVehicles = [];
+
+        async function fetchDashRoadName(vehicleId, lat, lng) {
+            const key = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+            if (dashRoadNameCache[key] !== undefined) {
+                if (dashRoadNameCache[key]) dashRoadNames[vehicleId] = dashRoadNameCache[key];
+                return dashRoadNameCache[key];
+            }
+            try {
+                const res = await fetch(`https://router.project-osrm.org/nearest/v1/driving/${lng},${lat}?number=1`);
+                if (res.ok) {
+                    const data = await res.json();
+                    const wp = data && data.code === 'Ok' && data.waypoints && data.waypoints[0];
+                    const name = (wp && wp.name) ? String(wp.name).trim() : '';
+                    dashRoadNameCache[key] = name;
+                    if (name) dashRoadNames[vehicleId] = name;
+                    return name;
+                }
+            } catch (_) {}
+            dashRoadNameCache[key] = '';
+            return '';
+        }
+
+        function escHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function getVehicleColor(vehicleOrId) {
+            const id = typeof vehicleOrId === 'object' && vehicleOrId !== null ? vehicleOrId.id : vehicleOrId;
+            if (currentDashVehicles.length > 0) {
+                const sortedIds = currentDashVehicles.map(item => item.id).sort((a, b) => Number(a) - Number(b));
+                const idx = sortedIds.indexOf(Number(id));
+                if (idx >= 0) return VEHICLE_COLORS[idx % VEHICLE_COLORS.length];
+            }
+            return VEHICLE_COLORS[Math.abs(Number(id) || 0) % VEHICLE_COLORS.length];
+        }
 
         function makePinIcon(v) {
-            const color = v.is_online ? '#20C997' : '#EF4444';
+            const carColor = getVehicleColor(v);
+            const statusDotColor = v.is_online ? '#20C997' : '#EF4444';
+            const opacity = v.is_online ? '1' : '0.78';
             return L.divIcon({
                 className: 't25-pin-wrapper',
-                html: `<div style="position:relative; display:flex; flex-direction:column; align-items:center; transform:translate(-50%, -50%);">
-                    <div style="background:rgba(15,23,42,0.92); color:#fff; padding:3px 8px; border-radius:999px; font-size:10px; font-weight:700; white-space:nowrap; border:1px solid ${color}; margin-bottom:5px; box-shadow:0 2px 8px rgba(0,0,0,0.45);">
-                        ${v.plate_number} &bull; ${Math.round(v.speed)} km/h
+                html: `<div style="position:relative; display:flex; flex-direction:column; align-items:center; transform:translate(-50%, -50%); opacity:${opacity};">
+                    <div style="background:rgba(15,23,42,0.94); color:#fff; padding:3px 8px; border-radius:999px; font-size:10px; font-weight:700; white-space:nowrap; border:1.5px solid ${carColor}; margin-bottom:5px; box-shadow:0 2px 8px rgba(0,0,0,0.45); display:flex; align-items:center; gap:5px;">
+                        <span style="width:6px; height:6px; border-radius:50%; background:${statusDotColor}; flex-shrink:0;"></span>
+                        <span>${escHtml(v.plate_number)} &bull; ${Math.round(v.speed)} km/h</span>
                     </div>
                     <div style="position:relative; width:30px; height:30px; display:flex; align-items:center; justify-content:center;">
-                        ${v.is_online ? `<span style="position:absolute; inset:0; border-radius:50%; background:${color}; animation:t25Pulse 1.8s infinite;"></span>` : ''}
-                        <span style="width:24px; height:24px; border-radius:50%; background:${color}; border:2px solid #fff; box-shadow:0 2px 8px rgba(0,0,0,0.6); display:flex; align-items:center; justify-content:center;">
+                        ${v.is_online ? `<span style="position:absolute; inset:0; border-radius:50%; background:${carColor}; opacity:0.45; animation:t25Pulse 1.8s infinite;"></span>` : ''}
+                        <span style="width:24px; height:24px; border-radius:50%; background:${carColor}; border:2px solid #fff; box-shadow:0 2px 8px rgba(0,0,0,0.6); display:flex; align-items:center; justify-content:center;">
                             <i class="fa-solid fa-car" style="font-size:11px; color:#fff;"></i>
                         </span>
                     </div>
@@ -602,13 +670,29 @@
         }
 
         function makePopupHtml(v) {
-            return `<div style="font-size:12px; line-height:1.5; min-width:170px;">
-                <strong style="font-size:13px;">${v.plate_number}</strong> <span style="color:${v.is_online ? '#10b981' : '#ef4444'}; font-weight:600;">(${v.is_online ? 'Online' : 'Offline'})</span><br>
-                <span>IMEI: <code>${v.imei}</code></span><br>
-                <span>Speed: <b>${Math.round(v.speed)} km/h</b> | Heading: <b>${v.heading_label}</b></span><br>
-                <span>Satellites: <b>${v.satellites}</b> | Ignition: <b>${v.ignition ? 'ON' : 'OFF'}</b></span><br>
-                <span>Battery: <b>${v.battery_voltage ? v.battery_voltage + ' V' : '--'}</b></span><br>
-                <small style="color:#6b7280;">Updated ${v.last_seen_ago}</small>
+            const carColor = getVehicleColor(v);
+            const driverName = escHtml(v.driver || 'Unassigned');
+            const driverPhone = v.driver_phone ? ` (<a href="tel:${escHtml(v.driver_phone)}" style="color:#2563eb; text-decoration:none;">${escHtml(v.driver_phone)}</a>)` : '';
+            const fuelText = v.fuel_level !== null && v.fuel_level !== undefined ? `${v.fuel_level}%` : 'N/A';
+            return `<div style="font-size:12px; line-height:1.5; min-width:205px; color:#0f172a;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; border-bottom:1px solid #e2e8f0; padding-bottom:5px; margin-bottom:5px;">
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <span style="width:10px; height:10px; border-radius:50%; background:${carColor}; flex-shrink:0;"></span>
+                        <div>
+                            <strong style="font-size:13px; display:block; line-height:1.2;">${escHtml(v.plate_number)}</strong>
+                            <span style="font-size:11px; color:#475569;">${escHtml(v.name || 'Vehicle')}</span>
+                        </div>
+                    </div>
+                    <span style="color:${v.is_online ? '#10b981' : '#ef4444'}; font-weight:700; font-size:10px;">${v.is_online ? 'Online' : 'Offline'}</span>
+                </div>
+                <span><strong>Assigned Driver:</strong> ${driverName}${driverPhone}</span><br>
+                <span><strong>Tracker ID:</strong> <code>${escHtml(v.imei)}</code></span><br>
+                ${dashRoadNames[v.id] ? `<span><strong>Road:</strong> ${escHtml(dashRoadNames[v.id])}</span><br>` : ''}
+                <span><strong>Speed:</strong> ${Math.round(v.speed)} km/h | <strong>Heading:</strong> ${escHtml(v.heading_label)}</span><br>
+                <span><strong>Engine:</strong> ${v.ignition ? 'ON' : 'OFF'} | <strong>Fuel:</strong> ${fuelText}</span><br>
+                <span><strong>Battery:</strong> ${v.battery_voltage ? v.battery_voltage + ' V' : '--'} | <strong>Sats:</strong> ${v.satellites ?? '--'}</span><br>
+                <span><strong>Distance:</strong> ${v.distance_km ?? 0} km</span><br>
+                <small style="color:#6b7280;">Updated ${escHtml(v.last_seen_ago)}</small>
             </div>`;
         }
 
@@ -619,6 +703,7 @@
                 const data = await res.json();
                 const s = data.summary;
                 const vehicles = data.vehicles || [];
+                currentDashVehicles = vehicles;
 
                 document.getElementById('dashTotalVehicles').textContent = s.total;
                 document.getElementById('dashOnlineVehicles').textContent = s.online;
@@ -676,6 +761,13 @@
                         markers[v.id].setLatLng(pos).setIcon(icon).setPopupContent(makePopupHtml(v));
                     } else {
                         markers[v.id] = L.marker(pos, { icon }).addTo(dashMap).bindPopup(makePopupHtml(v));
+                    }
+                    if (!dashRoadNames[v.id]) {
+                        fetchDashRoadName(v.id, v.latitude, v.longitude).then(roadName => {
+                            if (roadName && markers[v.id]) {
+                                markers[v.id].setPopupContent(makePopupHtml(v));
+                            }
+                        });
                     }
                 });
                 if (!initialFitDone && bounds.length > 0) {

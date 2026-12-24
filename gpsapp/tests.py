@@ -491,3 +491,76 @@ class OwnServerSyncTests(TestCase):
         self.assertTrue(body['is_online'])
         self.assertAlmostEqual(body['latitude'], 5.7413433, places=5)
         self.assertAlmostEqual(body['longitude'], 0.0383117, places=5)
+
+    def test_live_vehicles_driver_contact_and_map_pages(self):
+        admin = Account.objects.create_user(
+            username='map_admin',
+            password='Pass1234',
+            role='admin',
+            status='approved',
+        )
+        driver = Account.objects.create_user(
+            username='kwame_d',
+            password='Pass1234',
+            first_name='Kwame',
+            last_name='Mensah',
+            phone='0244123456',
+            email='kwame@example.com',
+            role='driver',
+            status='approved',
+        )
+        Vehicle.objects.create(
+            plate_number='GT-MAP-26',
+            name='Toyota Corolla',
+            imei='9210259954',
+            driver=driver,
+            last_latitude=5.7381267,
+            last_longitude=0.032215,
+            last_seen=timezone.now(),
+        )
+        self.client.force_login(admin)
+
+        with patch('gpsapp.views.sync_from_own_server', return_value=0):
+            res = self.client.get(reverse('api_live_vehicles'))
+        self.assertEqual(res.status_code, 200)
+        vehicles = res.json()['vehicles']
+        self.assertEqual(len(vehicles), 1)
+        self.assertEqual(vehicles[0]['driver'], 'Kwame Mensah')
+        self.assertEqual(vehicles[0]['driver_phone'], '0244123456')
+        self.assertEqual(vehicles[0]['driver_email'], 'kwame@example.com')
+
+        live_page = self.client.get(reverse('liverack'))
+        self.assertEqual(live_page.status_code, 200)
+        live_html = live_page.content.decode('utf-8')
+        self.assertIn('VEHICLE_COLORS', live_html)
+        self.assertIn('btnSnapToRoad', live_html)
+        self.assertIn('Assigned Driver', live_html)
+
+        dash_page = self.client.get(reverse('dashboard'))
+        self.assertEqual(dash_page.status_code, 200)
+        dash_html = dash_page.content.decode('utf-8')
+        self.assertIn('VEHICLE_COLORS', dash_html)
+        self.assertIn('Assigned Driver', dash_html)
+
+        v = Vehicle.objects.get(plate_number='GT-MAP-26')
+        TelemetryRecord.objects.create(
+            vehicle=v,
+            timestamp=timezone.now(),
+            latitude=5.7381267,
+            longitude=0.032215,
+            speed=32.0,
+        )
+        with patch('gpsapp.views.sync_from_own_server', return_value=0):
+            trips_api = self.client.get(reverse('api_trips'))
+        self.assertEqual(trips_api.status_code, 200)
+        trip_items = trips_api.json()['trips']
+        self.assertEqual(len(trip_items), 1)
+        self.assertEqual(trip_items[0]['name'], 'Toyota Corolla')
+        self.assertEqual(trip_items[0]['driver_phone'], '0244123456')
+
+        trips_page = self.client.get(reverse('trips'))
+        self.assertEqual(trips_page.status_code, 200)
+        trips_html = trips_page.content.decode('utf-8')
+        self.assertIn('VEHICLE_COLORS', trips_html)
+        self.assertIn('tripSnapRoadBtn', trips_html)
+        self.assertIn('resolvePlaceName', trips_html)

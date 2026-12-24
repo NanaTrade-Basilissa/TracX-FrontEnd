@@ -4,8 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>T25 Tracker - Trips Analytics</title>
-    <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <style>
     /* --- CSS Resets & Style Token Palette --- */
@@ -193,7 +194,210 @@ body {
 
 .live-dot { width: 6px; height: 6px; background: var(--accent-green); border-radius: 50%; margin-left: 8px; display: inline-block; }
 .live-txt { font-size: 0.75rem; color: var(--accent-green); margin-left: 4px; font-weight: normal; flex-grow: 1; }
-.layer-btn { background: #171E2E; border: 1px solid var(--border-color); color: white; padding: 4px 10px; border-radius: 4px; font-size: 0.75rem; cursor: pointer; }
+.map-layers-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.layer-btn {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.layer-btn:hover {
+    color: white;
+    border-color: var(--accent-blue);
+}
+
+.live-map-container {
+    position: relative;
+    background-color: #161D2A;
+    overflow: hidden;
+    height: 520px;
+    padding: 0 !important;
+}
+
+#tripsMapContainer:hover {
+    transform: none !important;
+}
+
+#tripsMapContainer.is-fullview,
+#tripsMapContainer.is-fullview:hover {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 2500 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    transform: none !important;
+    will-change: auto !important;
+}
+
+.map-controls-left {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    z-index: 500;
+}
+
+.map-controls-left button {
+    width: 32px;
+    height: 32px;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    color: white;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.route-summary-pill {
+    position: absolute;
+    top: 12px;
+    left: 58px;
+    z-index: 500;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 6px 12px;
+    color: #e2e8f0;
+    font-size: 12px;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    max-width: calc(100% - 140px);
+    flex-wrap: wrap;
+}
+
+.route-summary-pill.visible { display: inline-flex; }
+
+.playback-bar {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 600;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 8px 14px;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    color: #f8fafc;
+    font-size: 12px;
+    min-width: 320px;
+    max-width: 92%;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.playback-bar.visible { display: flex; }
+
+.playback-bar button {
+    background: #2F6BF2;
+    border: none;
+    color: #fff;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.playback-bar button.pb-secondary {
+    background: #1e293b;
+    border: 1px solid #334155;
+}
+
+.playback-bar input[type="range"] {
+    flex: 1;
+    min-width: 90px;
+    accent-color: #20C997;
+    cursor: pointer;
+}
+
+.playback-bar select {
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 3px 6px;
+    font-size: 11px;
+}
+
+.trip-stops-bar {
+    padding: 14px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.trip-stops-bar:hover {
+    transform: none !important;
+}
+
+.trip-filter-label {
+    font-size: 12px;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.trip-filter-input {
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    font-size: 12px;
+}
+
+.trip-filter-reset {
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.trip-filter-reset:hover {
+    border-color: var(--accent-blue);
+    color: var(--text-primary);
+}
+
+@media (max-width: 960px) {
+    .live-map-container {
+        height: 340px;
+    }
+    .route-summary-pill {
+        max-width: calc(100% - 76px);
+    }
+    .playback-bar {
+        min-width: 0;
+        width: calc(100% - 20px);
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px 10px;
+    }
+}
 
 .map-container { background-color: #141A26; flex-grow: 1; border-radius: 6px; position: relative; border: 1px solid var(--border-color); overflow: hidden; }
 .map-zoom-controls { position: absolute; top: 15px; left: 15px; display: flex; flex-direction: column; gap: 4px; z-index: 5; }
@@ -312,74 +516,399 @@ body {
         {% include 'gpsAd/_sidebar.html' %}
 
         <main class="main-content">
-    <div class="header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
-        <div><h2>Trips &amp; Route History</h2><p style="color:#8a99ad; font-size:13px;">Select a date &amp; time window to inspect routes, stops, and driver playback</p></div>
+    <div class="header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div><h2>Trips &amp; Route History</h2><p style="color:var(--text-secondary); font-size:13px;">Select a date &amp; time window to inspect routes, stops, and driver playback</p></div>
         <form id="tripFilterForm" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <label style="font-size:12px; color:#8a99ad;">From:
-                <input type="datetime-local" id="tripStartInput" style="padding:7px 10px; border-radius:6px; border:1px solid #263148; background:#0b0e14; color:#fff; font-size:12px;">
+            <label class="trip-filter-label">From:
+                <input type="datetime-local" id="tripStartInput" class="trip-filter-input">
             </label>
-            <label style="font-size:12px; color:#8a99ad;">To:
-                <input type="datetime-local" id="tripEndInput" style="padding:7px 10px; border-radius:6px; border:1px solid #263148; background:#0b0e14; color:#fff; font-size:12px;">
+            <label class="trip-filter-label">To:
+                <input type="datetime-local" id="tripEndInput" class="trip-filter-input">
             </label>
             <button type="submit" style="padding:8px 14px; border-radius:6px; border:none; background:#2F6BF2; color:#fff; font-weight:600; cursor:pointer; font-size:12px;"><i class="fa-solid fa-filter"></i> Apply</button>
-            <button type="button" id="tripResetFilterBtn" style="padding:8px 12px; border-radius:6px; border:1px solid #334155; background:#1e293b; color:#cbd5e1; cursor:pointer; font-size:12px;">Today / Last Day</button>
+            <button type="button" id="tripResetFilterBtn" class="trip-filter-reset">Today / Last Day</button>
         </form>
     </div>
-    <section class="metrics-six-grid" style="grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:20px;">
-        <div class="card" style="padding:16px;"><small style="color:#8a99ad;">Tracked Trips</small><h3 id="tripTotal" style="font-size:24px; margin-top:6px;">0</h3></div>
-        <div class="card" style="padding:16px;"><small style="color:#8a99ad;">Active Trips</small><h3 id="tripActive" style="font-size:24px; margin-top:6px; color:#20c997;">0</h3></div>
-        <div class="card" style="padding:16px;"><small style="color:#8a99ad;">Total Distance</small><h3 id="tripDist" style="font-size:24px; margin-top:6px; color:#3b82f6;">0 km</h3></div>
+    <section class="metrics-six-grid" style="grid-template-columns:repeat(3,1fr); gap:14px;">
+        <div class="card" style="padding:16px;"><small style="color:var(--text-secondary);">Tracked Trips</small><h3 id="tripTotal" style="font-size:24px; margin-top:6px;">0</h3></div>
+        <div class="card" style="padding:16px;"><small style="color:var(--text-secondary);">Active Trips</small><h3 id="tripActive" style="font-size:24px; margin-top:6px; color:#20c997;">0</h3></div>
+        <div class="card" style="padding:16px;"><small style="color:var(--text-secondary);">Total Distance</small><h3 id="tripDist" style="font-size:24px; margin-top:6px; color:#3b82f6;">0 km</h3></div>
     </section>
-    <div class="card" id="tripsMapCard" style="padding:20px; margin-bottom:20px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
-            <div>
-                <h4 style="margin:0;">Route Map &amp; Driver Playback</h4>
-                <small id="tripRouteMeta" style="color:#8a99ad;">Select a trip below to inspect start/end points and replay movement</small>
-            </div>
-            <div style="display:flex; gap:8px; align-items:center;">
-                <span id="tripStartEndText" style="font-size:12px; color:#cbd5e1;"></span>
-                <button type="button" id="tripFullViewBtn" style="padding:6px 12px; border-radius:6px; border:1px solid #334155; background:#1e293b; color:#fff; cursor:pointer; font-size:12px;">
-                    <i class="fa-solid fa-expand"></i> Full View
-                </button>
-            </div>
+
+    <!-- Map Layer Options Sub-header (matching Live Tracking) -->
+    <div class="map-layers-row">
+        <button type="button" class="layer-btn" id="btnToggleGeofences"><i class="fa-solid fa-draw-polygon"></i> Geofences</button>
+        <button type="button" class="layer-btn" id="btnToggleTraffic"><i class="fa-solid fa-traffic-light"></i> Traffic</button>
+        <button type="button" class="layer-btn" id="btnToggleHeatmap"><i class="fa-solid fa-fire"></i> Heatmap</button>
+        <button type="button" class="layer-btn" id="btnToggleMapStyle"><i class="fa-solid fa-layer-group"></i> Satellite</button>
+        <button type="button" class="layer-btn" id="btnTogglePlayback" style="border-color:#20C997; color:#20C997;"><i class="fa-solid fa-play"></i> Playback</button>
+        <button type="button" class="layer-btn" id="tripSnapRoadBtn" style="border-color:#20C997; color:#20C997;"><i class="fa-solid fa-road"></i> Snap to Road</button>
+        <button type="button" class="layer-btn" id="tripFullViewBtn"><i class="fa-solid fa-expand"></i> Full View</button>
+    </div>
+
+    <!-- Route Map & Driver Playback Viewport (matching Live Tracking) -->
+    <div class="card live-map-container" id="tripsMapContainer">
+        <div id="tripsMap" style="width: 100%; height: 100%; min-height: 0; z-index: 1;"></div>
+        <div class="route-summary-pill" id="routeSummaryPill">
+            <span style="color:#20C997; font-weight:700;">● Start</span>
+            <span id="routeStartLabel">--</span>
+            <span>→</span>
+            <span style="color:#EF4444; font-weight:700;">● End</span>
+            <span id="routeEndLabel">--</span>
+            <span id="routeDistLabel" style="color:#60a5fa; font-weight:600;"></span>
         </div>
-        <div id="tripsMap" style="width:100%; height:340px; border-radius:10px;"></div>
-        <div style="display:flex; align-items:center; gap:10px; margin-top:12px; background:#161D2B; border:1px solid #1F2839; padding:8px 12px; border-radius:8px; flex-wrap:wrap;">
-            <button type="button" id="tripPbPlay" style="background:#2F6BF2; border:none; color:#fff; width:30px; height:30px; border-radius:6px; cursor:pointer;"><i class="fa-solid fa-play"></i></button>
-            <button type="button" id="tripPbReset" style="background:#1e293b; border:1px solid #334155; color:#fff; width:30px; height:30px; border-radius:6px; cursor:pointer;"><i class="fa-solid fa-rotate-left"></i></button>
-            <input type="range" id="tripPbSlider" min="0" max="0" value="0" style="flex:1; min-width:140px; accent-color:#20C997; cursor:pointer;">
-            <select id="tripPbSpeed" style="background:#1e293b; color:#fff; border:1px solid #334155; border-radius:6px; padding:4px 8px; font-size:12px;">
+        <div class="map-controls-left">
+            <button type="button" id="mapZoomInBtn" title="Zoom In"><i class="fa-solid fa-plus"></i></button>
+            <button type="button" id="mapZoomOutBtn" title="Zoom Out"><i class="fa-solid fa-minus"></i></button>
+            <button type="button" id="mapFitRouteBtn" title="Fit Route"><i class="fa-solid fa-crosshairs"></i></button>
+            <button type="button" id="mapFullscreenBtn" title="Open Map in Full View"><i class="fa-solid fa-expand"></i></button>
+        </div>
+        <div class="playback-bar visible" id="playbackBar">
+            <button type="button" id="tripPbPlay" title="Play / Pause"><i class="fa-solid fa-play"></i></button>
+            <button type="button" id="tripPbReset" class="pb-secondary" title="Reset"><i class="fa-solid fa-rotate-left"></i></button>
+            <input type="range" id="tripPbSlider" min="0" max="0" value="0">
+            <select id="tripPbSpeed">
                 <option value="600">1x</option>
                 <option value="300" selected>2x</option>
                 <option value="120">5x</option>
                 <option value="50">10x</option>
             </select>
-            <span id="tripPbInfo" style="font-size:12px; color:#cbd5e1; white-space:nowrap;">0/0</span>
+            <span id="tripPbInfo" style="white-space:nowrap; color:#cbd5e1;">0/0</span>
         </div>
-        <div id="tripStopsTimeline" style="display:flex; align-items:center; gap:8px; margin-top:10px; flex-wrap:wrap; font-size:12px;"></div>
     </div>
+
+    <div class="card trip-stops-bar">
+        <small id="tripRouteMeta" style="color:var(--text-secondary);">Select a trip below to inspect start/end points and replay movement</small>
+        <div id="tripStopsTimeline" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12px;"></div>
+    </div>
+
     <div class="card" style="padding:20px;">
-        <h4 style="margin-bottom:12px;">Vehicle Trips</h4>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <h4 style="margin:0;">Vehicle Trips</h4>
+                <span id="selectedTripsBadge" style="font-size:11px; padding:3px 9px; border-radius:999px; background:rgba(47,107,242,0.16); color:#60a5fa; font-weight:600;">0 selected</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+                <button type="button" id="selectAllTripsBtn" class="trip-filter-reset" style="padding:5px 10px;">Select All</button>
+                <button type="button" id="clearTripsSelectionBtn" class="trip-filter-reset" style="padding:5px 10px;">Clear</button>
+            </div>
+        </div>
         <div class="responsive-table">
             <table style="width:100%; border-collapse:collapse;">
-                <thead><tr><th>Vehicle</th><th>Driver</th><th>Status</th><th>Start → End</th><th>Distance</th><th>Avg / Max Speed</th><th>Duration</th></tr></thead>
-                <tbody id="tripsTableBody"><tr><td colspan="7" style="color:#8a99ad;">Loading trips...</td></tr></tbody>
+                <thead><tr><th style="width:36px;"><input type="checkbox" id="selectAllTripsChk" title="Select / Deselect All Vehicles" style="cursor:pointer; accent-color:#2F6BF2;"></th><th>Vehicle</th><th>Driver</th><th>Status</th><th>Start → End</th><th>Distance</th><th>Avg / Max Speed</th><th>Duration</th></tr></thead>
+                <tbody id="tripsTableBody"><tr><td colspan="8" style="color:var(--text-secondary);">Loading trips...</td></tr></tbody>
             </table>
         </div>
     </div>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
-    const tripsMap = L.map('tripsMap').setView([5.7414, 0.0382], 12);
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri', maxZoom: 19 }).addTo(tripsMap);
-    let routeLayer = L.polyline([], { color: '#2F6BF2', weight: 4 }).addTo(tripsMap);
+    const VEHICLE_COLORS = [
+        '#2F6BF2', '#10B981', '#F59E0B', '#A855F7',
+        '#EC4899', '#06B6D4', '#F97316', '#84CC16',
+        '#EF4444', '#14B8A6', '#6366F1', '#EAB308'
+    ];
+    const googleRoadsLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+        subdomains: ['0', '1', '2', '3'],
+        attribution: 'Map data &copy; Google',
+        maxZoom: 20
+    });
+    const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 19
+    });
+    const streetLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 19
+    });
+    const satImagery = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 19
+    });
+    const satRoads = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19
+    });
+    const satLabels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19
+    });
+    const satelliteHybrid = L.layerGroup([satImagery, satRoads, satLabels]);
+
+    const tripsMap = L.map('tripsMap', { zoomControl: false, layers: [streetLayer] }).setView([5.7414, 0.0382], 13);
+    L.control.layers({
+        'Street Map': streetLayer,
+        'Satellite': satelliteHybrid,
+        'Google Road Map': googleRoadsLayer,
+        'OpenStreetMap': osmLayer
+    }, null, { position: 'topright' }).addTo(tripsMap);
+
+    let isSatellite = false;
+    tripsMap.on('baselayerchange', function (e) {
+        const el = document.getElementById('tripsMap');
+        const styleBtn = document.getElementById('btnToggleMapStyle');
+        if (e.name === 'Satellite') {
+            el.classList.add('satellite-active');
+            isSatellite = true;
+            if (styleBtn) styleBtn.innerHTML = '<i class="fa-solid fa-map"></i> Street Map';
+        } else {
+            el.classList.remove('satellite-active');
+            isSatellite = false;
+            if (styleBtn) styleBtn.innerHTML = '<i class="fa-solid fa-layer-group"></i> Satellite';
+        }
+    });
+
+    const heatOverlay = L.layerGroup();
+    let heatVisible = false;
+    function renderTripHeatmap() {
+        heatOverlay.clearLayers();
+        if (!heatVisible) return;
+        getSelectedTrips().forEach(t => {
+            (t.points || []).forEach(p => {
+                L.circleMarker([p.lat, p.lng], {
+                    radius: 10, color: '#FD7E14', fillColor: '#FD7E14', fillOpacity: 0.25, weight: 0
+                }).addTo(heatOverlay);
+            });
+        });
+    }
+
+    const routesGroup = L.layerGroup().addTo(tripsMap);
+    let tripRouteLayers = {};
     let pinLayer = L.layerGroup().addTo(tripsMap);
     let cachedTrips = [];
-    let selectedTripIdx = 0;
-    let pbPoints = [];
-    let pbMarker = null;
+    const selectedVehicleIds = new Set();
+    let hasUserSelected = false;
+    let lastRenderedSignature = '';
+    let renderGeneration = 0;
+    let pbMarkers = {};
+    let pbMode = 'single';
+    let pbTimestamps = [];
+    let pbTotalSteps = 0;
     let pbIdx = 0;
     let pbTimer = null;
+    let snapToRoad = true;
+    const placeNameCache = {};
+    const placeNameInFlight = {};
+    const tripSnappedRouteCache = {};
+
+    function getSelectedTrips() {
+        return cachedTrips.filter(t => selectedVehicleIds.has(Number(t.vehicle_id)));
+    }
+
+    function getSelectionSignature(trips) {
+        return trips.map(t => `${t.vehicle_id}:${t.points_count}:${t.end_time}`).join('|');
+    }
+
+    function clearPlaybackMarkers() {
+        Object.values(pbMarkers).forEach(m => {
+            if (tripsMap.hasLayer(m)) tripsMap.removeLayer(m);
+        });
+        pbMarkers = {};
+    }
+
+    function findPointAtTime(points, targetMs) {
+        if (!points || !points.length) return { point: null, started: false };
+        const firstMs = new Date(points[0].timestamp).getTime();
+        if (targetMs < firstMs) {
+            return { point: points[0], started: false };
+        }
+        let lo = 0;
+        let hi = points.length - 1;
+        while (lo < hi) {
+            const mid = (lo + hi + 1) >> 1;
+            const midMs = new Date(points[mid].timestamp).getTime();
+            if (midMs <= targetMs) lo = mid;
+            else hi = mid - 1;
+        }
+        return { point: points[lo], started: true };
+    }
+
+    function buildPlaybackTimeline(selectedTrips) {
+        pbTimestamps = [];
+        pbTotalSteps = 0;
+        if (!selectedTrips.length) {
+            pbMode = 'single';
+            return;
+        }
+        if (selectedTrips.length === 1) {
+            pbMode = 'single';
+            pbTotalSteps = (selectedTrips[0].points || []).length;
+            return;
+        }
+        const ranges = selectedTrips
+            .map(t => t.points || [])
+            .filter(pts => pts.length > 0)
+            .map(pts => ({
+                start: new Date(pts[0].timestamp).getTime(),
+                end: new Date(pts[pts.length - 1].timestamp).getTime()
+            }));
+        if (!ranges.length) {
+            pbMode = 'single';
+            pbTotalSteps = 0;
+            return;
+        }
+        const maxStart = Math.max(...ranges.map(r => r.start));
+        const minEnd = Math.min(...ranges.map(r => r.end));
+        if (maxStart <= minEnd) {
+            pbMode = 'time';
+            const uniqSecs = new Set();
+            selectedTrips.forEach(t => {
+                (t.points || []).forEach(p => {
+                    const secMs = Math.round(new Date(p.timestamp).getTime() / 1000) * 1000;
+                    uniqSecs.add(secMs);
+                });
+            });
+            let sorted = Array.from(uniqSecs).sort((a, b) => a - b);
+            if (sorted.length > 800) {
+                const sampled = [];
+                const step = (sorted.length - 1) / 799;
+                for (let i = 0; i < 800; i++) {
+                    sampled.push(sorted[Math.round(i * step)]);
+                }
+                sorted = sampled;
+            }
+            pbTimestamps = sorted;
+            pbTotalSteps = pbTimestamps.length;
+        } else {
+            pbMode = 'progress';
+            pbTimestamps = [];
+            pbTotalSteps = Math.max(...selectedTrips.map(t => (t.points || []).length), 1);
+        }
+    }
+
+    function escHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function getVehicleColor(vehicleId) {
+        const uniqueIds = [...new Set(cachedTrips.map(t => Number(t.vehicle_id)))].sort((a, b) => a - b);
+        const idx = uniqueIds.indexOf(Number(vehicleId));
+        if (idx >= 0) return VEHICLE_COLORS[idx % VEHICLE_COLORS.length];
+        return VEHICLE_COLORS[Math.abs(Number(vehicleId) || 0) % VEHICLE_COLORS.length];
+    }
+
+    function haversineMeters(lat1, lng1, lat2, lng2) {
+        const R = 6371000;
+        const toRad = (deg) => deg * Math.PI / 180;
+        const dLat = toRad(lat2 - lat1);
+        const dLng = toRad(lng2 - lng1);
+        const a = Math.sin(dLat / 2) ** 2 +
+            Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+        return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function sampleRoutePoints(routeCoords, maxCount) {
+        const deduped = [];
+        for (const pt of routeCoords) {
+            if (!deduped.length) {
+                deduped.push(pt);
+            } else {
+                const prev = deduped[deduped.length - 1];
+                if (haversineMeters(prev[0], prev[1], pt[0], pt[1]) >= 8) {
+                    deduped.push(pt);
+                }
+            }
+        }
+        if (deduped.length <= maxCount) return deduped;
+        const out = [];
+        const step = (deduped.length - 1) / (maxCount - 1);
+        for (let i = 0; i < maxCount; i++) {
+            out.push(deduped[Math.round(i * step)]);
+        }
+        return out;
+    }
+
+    async function snapTripRouteToRoads(t) {
+        const raw = t.route || [];
+        if (!snapToRoad || raw.length < 2) return raw;
+        const cacheKey = `${t.vehicle_id}:${t.points_count}:${t.end_time}`;
+        if (tripSnappedRouteCache[cacheKey]) return tripSnappedRouteCache[cacheKey];
+
+        const sampled = sampleRoutePoints(raw, 80);
+        if (sampled.length < 2) return raw;
+        const coordStr = sampled.map(([lat, lng]) => `${lng},${lat}`).join(';');
+        try {
+            const matchRes = await fetch(`https://router.project-osrm.org/match/v1/driving/${coordStr}?geometries=geojson&overview=full&tidy=true`);
+            if (matchRes.ok) {
+                const matchData = await matchRes.json();
+                if (matchData && matchData.code === 'Ok' && Array.isArray(matchData.matchings) && matchData.matchings.length > 0) {
+                    const matchedCoords = [];
+                    for (const m of matchData.matchings) {
+                        const coords = m && m.geometry && m.geometry.coordinates;
+                        if (Array.isArray(coords)) {
+                            for (const [lng, lat] of coords) {
+                                matchedCoords.push([lat, lng]);
+                            }
+                        }
+                    }
+                    if (matchedCoords.length >= 2) {
+                        tripSnappedRouteCache[cacheKey] = matchedCoords;
+                        return matchedCoords;
+                    }
+                }
+            }
+        } catch (_) {}
+
+        try {
+            const routeSample = sampleRoutePoints(sampled, 25);
+            const rCoords = routeSample.map(([lat, lng]) => `${lng},${lat}`).join(';');
+            const routeRes = await fetch(`https://router.project-osrm.org/route/v1/driving/${rCoords}?geometries=geojson&overview=full`);
+            if (routeRes.ok) {
+                const routeData = await routeRes.json();
+                const coords = routeData && routeData.code === 'Ok' && routeData.routes && routeData.routes[0] && routeData.routes[0].geometry && routeData.routes[0].geometry.coordinates;
+                if (Array.isArray(coords) && coords.length >= 2) {
+                    const routed = coords.map(([lng, lat]) => [lat, lng]);
+                    tripSnappedRouteCache[cacheKey] = routed;
+                    return routed;
+                }
+            }
+        } catch (_) {}
+
+        return raw;
+    }
+
+    async function resolvePlaceName(lat, lng) {
+        if (lat === null || lat === undefined || lng === null || lng === undefined) return '';
+        const key = `${Number(lat).toFixed(4)},${Number(lng).toFixed(4)}`;
+        if (placeNameCache[key] !== undefined) return placeNameCache[key];
+        if (placeNameInFlight[key]) return placeNameInFlight[key];
+
+        placeNameInFlight[key] = (async () => {
+            try {
+                const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18`);
+                if (res.ok) {
+                    const data = await res.json();
+                    const a = (data && data.address) || {};
+                    const road = a.road || a.pedestrian || a.residential || a.footway || a.neighbourhood || '';
+                    const town = a.suburb || a.town || a.city || a.village || a.county || '';
+                    let label = '';
+                    if (road && town && road !== town) label = `${road}, ${town}`;
+                    else label = road || town || '';
+                    if (label) {
+                        placeNameCache[key] = label;
+                        return label;
+                    }
+                }
+            } catch (_) {}
+
+            try {
+                const osrmRes = await fetch(`https://router.project-osrm.org/nearest/v1/driving/${lng},${lat}?number=1`);
+                if (osrmRes.ok) {
+                    const osrmData = await osrmRes.json();
+                    const wp = osrmData && osrmData.code === 'Ok' && osrmData.waypoints && osrmData.waypoints[0];
+                    const name = (wp && wp.name) ? String(wp.name).trim() : '';
+                    placeNameCache[key] = name;
+                    return name;
+                }
+            } catch (_) {}
+
+            placeNameCache[key] = '';
+            return '';
+        })().finally(() => { delete placeNameInFlight[key]; });
+
+        return placeNameInFlight[key];
+    }
 
     function makePin(label, bg) {
         return L.divIcon({
@@ -395,15 +924,16 @@ body {
         document.getElementById('tripPbPlay').innerHTML = '<i class="fa-solid fa-play"></i>';
     }
 
-    function makeCarPlaybackIcon(angle, speed, plate) {
+    function makeCarPlaybackIcon(angle, speed, plate, carColor) {
         const deg = Number(angle || 0);
+        const color = carColor || '#2F6BF2';
         return L.divIcon({
             className: 'car-playback-marker',
             html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);">
-                <div style="background:rgba(15,23,42,0.92);color:#facc15;border:1px solid #facc15;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap;margin-bottom:3px;box-shadow:0 2px 6px rgba(0,0,0,0.45);">
-                    ${plate || 'Vehicle'} &bull; ${Math.round(speed || 0)} km/h
+                <div style="background:rgba(15,23,42,0.94);color:#fff;border:1.5px solid ${color};padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap;margin-bottom:3px;box-shadow:0 2px 6px rgba(0,0,0,0.45);">
+                    ${escHtml(plate || 'Vehicle')} &bull; ${Math.round(speed || 0)} km/h
                 </div>
-                <div style="width:32px;height:32px;border-radius:50%;background:#2F6BF2;border:2px solid #facc15;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(47,107,242,0.65);transform:rotate(${deg}deg);">
+                <div style="width:32px;height:32px;border-radius:50%;background:${color};border:2px solid #fff;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,0.55);transform:rotate(${deg}deg);">
                     <i class="fa-solid fa-car" style="color:#ffffff;font-size:14px;"></i>
                 </div>
             </div>`,
@@ -412,118 +942,524 @@ body {
         });
     }
 
-    function renderTripStep(idx) {
-        if (!pbPoints.length) return;
-        pbIdx = Math.max(0, Math.min(idx, pbPoints.length - 1));
-        const p = pbPoints[pbIdx];
-        const t = cachedTrips[selectedTripIdx];
-        const pos = [p.lat, p.lng];
-        const icon = makeCarPlaybackIcon(p.angle, p.speed, t ? t.plate_number : '');
-        if (!pbMarker) {
-            pbMarker = L.marker(pos, { icon, zIndexOffset: 1000 }).addTo(tripsMap);
-        } else {
-            pbMarker.setLatLng(pos);
-            pbMarker.setIcon(icon);
-        }
-        tripsMap.panTo(pos, { animate: true, duration: 0.25 });
-        document.getElementById('tripPbSlider').value = pbIdx;
-        document.getElementById('tripPbInfo').textContent = `${pbIdx + 1}/${pbPoints.length} • ${p.speed} km/h • ${new Date(p.timestamp).toLocaleTimeString()}`;
+    function makePlaybackPopupHtml(t, p, carColor, placeName) {
+        const driverName = escHtml((t && t.driver) || 'Unassigned');
+        const driverPhone = (t && t.driver_phone)
+            ? ` (<a href="tel:${escHtml(t.driver_phone)}" style="color:#2563eb; text-decoration:none; font-weight:600;">${escHtml(t.driver_phone)}</a>)`
+            : '';
+        return `<div style="font-size:12px; line-height:1.5; min-width:215px; color:#0f172a;">
+            <div style="display:flex; align-items:center; gap:7px; border-bottom:1px solid #e2e8f0; padding-bottom:5px; margin-bottom:5px;">
+                <span style="width:10px; height:10px; border-radius:50%; background:${carColor}; flex-shrink:0;"></span>
+                <div>
+                    <strong style="font-size:13px; display:block; line-height:1.2;">${escHtml(t ? t.plate_number : 'Vehicle')}</strong>
+                    <span style="font-size:11px; color:#475569;">${escHtml((t && t.name) || 'Vehicle')}</span>
+                </div>
+            </div>
+            <div><strong>Driver:</strong> ${driverName}${driverPhone}</div>
+            ${placeName ? `<div><strong>Road / Town:</strong> ${escHtml(placeName)}</div>` : ''}
+            <div><strong>Speed:</strong> ${p.speed} km/h | <strong>Engine:</strong> <span style="font-weight:700; color:${p.ignition ? '#059669' : '#dc2626'};">${p.ignition ? 'ON' : 'OFF'}</span></div>
+            <div><strong>Coords:</strong> ${Number(p.lat).toFixed(5)}, ${Number(p.lng).toFixed(5)}</div>
+            <small style="color:#64748b;">${new Date(p.timestamp).toLocaleString()}</small>
+        </div>`;
     }
 
-    function selectTrip(idx) {
-        stopTripPlayback();
-        selectedTripIdx = idx;
-        const t = cachedTrips[idx];
-        if (!t) return;
-        pbPoints = t.points || [];
-        pinLayer.clearLayers();
-        if (t.route && t.route.length) {
-            routeLayer.setLatLngs(t.route);
-            tripsMap.fitBounds(routeLayer.getBounds(), { padding: [35, 35], maxZoom: 15 });
-            const start = t.route[0];
-            const end = t.route[t.route.length - 1];
-            L.marker(start, { icon: makePin('S', '#20C997') }).addTo(pinLayer)
-                .bindPopup(`<strong>Start Point</strong><br>${t.start_coords}<br>${new Date(t.start_time).toLocaleString()}`);
-            (t.stops || []).forEach((st, idx) => {
-                const stopPopup = `<strong>Parking / Stop #${idx + 1}</strong><br>Duration: ${st.duration_mins} min<br>${new Date(st.start_time).toLocaleTimeString()} → ${new Date(st.end_time).toLocaleTimeString()}<br>Ignition: ${st.ignition_on ? 'Idle (ON)' : 'Parked (OFF)'}<br>${st.coords}`;
-                L.circle([st.latitude, st.longitude], {
-                    radius: 65,
-                    color: '#f59e0b',
-                    weight: 2,
-                    dashArray: '5, 4',
-                    fillColor: '#f59e0b',
-                    fillOpacity: 0.22
-                }).addTo(pinLayer).bindPopup(stopPopup);
-                L.marker([st.latitude, st.longitude], { icon: makePin(`P${idx + 1}`, '#f59e0b') }).addTo(pinLayer)
-                    .bindPopup(stopPopup);
-            });
-            L.marker(end, { icon: makePin('E', '#EF4444') }).addTo(pinLayer)
-                .bindPopup(`<strong>End Point</strong><br>${t.end_coords}<br>${new Date(t.end_time).toLocaleString()}`);
-        }
-        const timelineEl = document.getElementById('tripStopsTimeline');
-        const stops = t.stops || [];
-        const chips = [
-            `<button type="button" onclick="jumpToPlaybackTime('${t.start_time}')" style="padding:4px 10px; border-radius:999px; border:1px solid #20C997; background:rgba(32,201,151,0.14); color:#20C997; cursor:pointer; font-size:11px;">● Start (${new Date(t.start_time).toLocaleTimeString()})</button>`
-        ];
-        stops.forEach((st, idx) => {
-            chips.push(`<span style="color:#64748b;">→</span><button type="button" onclick="jumpToPlaybackTime('${st.start_time}')" style="padding:4px 10px; border-radius:999px; border:1px solid #f59e0b; background:rgba(245,158,11,0.14); color:#f59e0b; cursor:pointer; font-size:11px;">P${idx + 1}: ${st.duration_mins}m (${st.ignition_on ? 'Idle' : 'Parked'})</button>`);
-        });
-        chips.push(`<span style="color:#64748b;">→</span><button type="button" onclick="jumpToPlaybackTime('${t.end_time}')" style="padding:4px 10px; border-radius:999px; border:1px solid #EF4444; background:rgba(239,68,68,0.14); color:#EF4444; cursor:pointer; font-size:11px;">● End (${new Date(t.end_time).toLocaleTimeString()})</button>`);
-        timelineEl.innerHTML = chips.join('');
+    function renderTripStep(idx) {
+        if (!pbTotalSteps) return;
+        pbIdx = Math.max(0, Math.min(idx, pbTotalSteps - 1));
+        const selectedTrips = getSelectedTrips();
+        if (!selectedTrips.length) return;
 
-        const dayTag = t.active_date ? (t.is_today ? `Today (${t.active_date})` : `Last Active Day (${t.active_date})`) : 'Custom Range';
-        document.getElementById('tripRouteMeta').textContent = `${t.plate_number} • ${dayTag} • Driver: ${t.driver} • ${t.distance_km.toFixed(2)} km • ${stops.length} stop(s)`;
-        document.getElementById('tripStartEndText').innerHTML = `<span style="color:#20C997;">● ${t.start_coords}</span> → <span style="color:#EF4444;">● ${t.end_coords}</span>`;
+        selectedTrips.forEach(t => {
+            const points = t.points || [];
+            if (!points.length) return;
+            let p = points[0];
+            let opacity = 1;
+            if (pbMode === 'single') {
+                p = points[Math.min(pbIdx, points.length - 1)];
+            } else if (pbMode === 'time') {
+                const res = findPointAtTime(points, pbTimestamps[pbIdx]);
+                p = res.point;
+                opacity = res.started ? 1 : 0.65;
+            } else {
+                const pIdx = pbTotalSteps > 1
+                    ? Math.round((pbIdx / (pbTotalSteps - 1)) * (points.length - 1))
+                    : 0;
+                p = points[pIdx];
+            }
+            if (!p) return;
+
+            const vId = Number(t.vehicle_id);
+            const carColor = getVehicleColor(vId);
+            const pos = [p.lat, p.lng];
+            const icon = makeCarPlaybackIcon(p.angle, p.speed, t.plate_number, carColor);
+            const key = `${Number(p.lat).toFixed(4)},${Number(p.lng).toFixed(4)}`;
+            const knownPlace = placeNameCache[key] || '';
+            const popupHtml = makePlaybackPopupHtml(t, p, carColor, knownPlace);
+
+            if (!pbMarkers[vId]) {
+                pbMarkers[vId] = L.marker(pos, { icon, zIndexOffset: 1000, opacity })
+                    .addTo(tripsMap)
+                    .bindPopup(popupHtml, { maxWidth: 290 });
+            } else {
+                pbMarkers[vId].setLatLng(pos);
+                pbMarkers[vId].setIcon(icon);
+                pbMarkers[vId].setOpacity(opacity);
+                pbMarkers[vId].setPopupContent(popupHtml);
+            }
+
+            if (selectedTrips.length === 1) {
+                tripsMap.panTo(pos, { animate: true, duration: 0.25 });
+            }
+        });
+
+        document.getElementById('tripPbSlider').value = pbIdx;
+        const infoEl = document.getElementById('tripPbInfo');
+
+        if (selectedTrips.length === 1) {
+            const t = selectedTrips[0];
+            const points = t.points || [];
+            const p = points[Math.min(pbIdx, points.length - 1)];
+            if (p) {
+                const vId = Number(t.vehicle_id);
+                const carColor = getVehicleColor(vId);
+                const key = `${Number(p.lat).toFixed(4)},${Number(p.lng).toFixed(4)}`;
+                const knownPlace = placeNameCache[key] || '';
+                const timeStr = new Date(p.timestamp).toLocaleTimeString();
+                infoEl.textContent = `${pbIdx + 1}/${pbTotalSteps} • ${p.speed} km/h • ${timeStr}${knownPlace ? ' • ' + knownPlace : ''}`;
+
+                if (!knownPlace && placeNameCache[key] === undefined) {
+                    const expectedIdx = pbIdx;
+                    const expectedGen = renderGeneration;
+                    resolvePlaceName(p.lat, p.lng).then(name => {
+                        if (name && pbIdx === expectedIdx && renderGeneration === expectedGen && pbMarkers[vId]) {
+                            pbMarkers[vId].setPopupContent(makePlaybackPopupHtml(t, p, carColor, name));
+                            infoEl.textContent = `${pbIdx + 1}/${pbTotalSteps} • ${p.speed} km/h • ${timeStr} • ${name}`;
+                        }
+                    });
+                }
+            }
+        } else if (pbMode === 'time') {
+            infoEl.textContent = `${selectedTrips.length} cars • ${pbIdx + 1}/${pbTotalSteps} • ${new Date(pbTimestamps[pbIdx]).toLocaleTimeString()}`;
+        } else {
+            const pct = Math.round(((pbIdx + 1) / pbTotalSteps) * 100);
+            infoEl.textContent = `${selectedTrips.length} cars • ${pct}% (${pbIdx + 1}/${pbTotalSteps})`;
+        }
+    }
+
+    function syncTableSelectionUI() {
+        const badge = document.getElementById('selectedTripsBadge');
+        const allChk = document.getElementById('selectAllTripsChk');
+        const total = cachedTrips.length;
+        const selectedCount = cachedTrips.filter(t => selectedVehicleIds.has(Number(t.vehicle_id))).length;
+
+        if (badge) badge.textContent = `${selectedCount} selected`;
+        if (allChk) {
+            allChk.checked = total > 0 && selectedCount === total;
+            allChk.indeterminate = selectedCount > 0 && selectedCount < total;
+        }
+
+        document.querySelectorAll('#tripsTableBody tr[data-vehicle-id]').forEach(tr => {
+            const vId = Number(tr.dataset.vehicleId);
+            const isSel = selectedVehicleIds.has(vId);
+            const rowColor = getVehicleColor(vId);
+            const chk = tr.querySelector('.trip-select-chk');
+            if (chk) chk.checked = isSel;
+            if (isSel) {
+                tr.classList.add('selected-row');
+                tr.style.borderLeft = `3px solid ${rowColor}`;
+                tr.style.background = `${rowColor}14`;
+            } else {
+                tr.classList.remove('selected-row');
+                tr.style.borderLeft = '3px solid transparent';
+                tr.style.background = '';
+            }
+        });
+    }
+
+    function renderSelectedTrips(shouldFitBounds = true) {
+        stopTripPlayback();
+        const gen = ++renderGeneration;
+        routesGroup.clearLayers();
+        tripRouteLayers = {};
+        pinLayer.clearLayers();
+        clearPlaybackMarkers();
+
+        const selectedTrips = getSelectedTrips();
+        lastRenderedSignature = getSelectionSignature(selectedTrips);
+        syncTableSelectionUI();
+
+        const pill = document.getElementById('routeSummaryPill');
+        const timelineEl = document.getElementById('tripStopsTimeline');
+        const metaEl = document.getElementById('tripRouteMeta');
         const slider = document.getElementById('tripPbSlider');
-        slider.max = Math.max(0, pbPoints.length - 1);
+        const infoEl = document.getElementById('tripPbInfo');
+
+        if (!selectedTrips.length) {
+            heatOverlay.clearLayers();
+            pill.classList.remove('visible');
+            document.getElementById('routeStartLabel').textContent = '--';
+            document.getElementById('routeEndLabel').textContent = '--';
+            document.getElementById('routeDistLabel').textContent = '';
+            timelineEl.innerHTML = '';
+            metaEl.textContent = 'Select one or more vehicles below to view routes and play back movement';
+            pbMode = 'single';
+            pbTimestamps = [];
+            pbTotalSteps = 0;
+            pbIdx = 0;
+            slider.max = 0;
+            slider.value = 0;
+            infoEl.textContent = '0/0';
+            return;
+        }
+
+        const allCoords = [];
+        let totalDist = 0;
+        const isSingle = selectedTrips.length === 1;
+
+        selectedTrips.forEach(t => {
+            const vId = Number(t.vehicle_id);
+            const carColor = getVehicleColor(vId);
+            totalDist += Number(t.distance_km || 0);
+
+            if (t.route && t.route.length) {
+                const poly = L.polyline(t.route, { color: carColor, weight: 4, opacity: 0.9 })
+                    .addTo(routesGroup)
+                    .bindTooltip(`${t.plate_number} • ${Number(t.distance_km || 0).toFixed(2)} km`, { sticky: true });
+                tripRouteLayers[vId] = poly;
+                t.route.forEach(c => allCoords.push(c));
+
+                if (snapToRoad) {
+                    snapTripRouteToRoads(t).then(snappedCoords => {
+                        if (gen === renderGeneration && selectedVehicleIds.has(vId) && tripRouteLayers[vId] && snappedCoords && snappedCoords.length >= 2) {
+                            tripRouteLayers[vId].setStyle({ color: getVehicleColor(vId), weight: 4, opacity: 0.9 });
+                            tripRouteLayers[vId].setLatLngs(snappedCoords);
+                        }
+                    });
+                }
+
+                const start = t.route[0];
+                const end = t.route[t.route.length - 1];
+                const startKey = `${Number(start[0]).toFixed(4)},${Number(start[1]).toFixed(4)}`;
+                const endKey = `${Number(end[0]).toFixed(4)},${Number(end[1]).toFixed(4)}`;
+                const knownStart = placeNameCache[startKey] || '';
+                const knownEnd = placeNameCache[endKey] || '';
+
+                const startMarker = L.marker(start, { icon: makePin('S', '#20C997') }).addTo(pinLayer)
+                    .bindPopup(`<strong>${escHtml(t.plate_number)} — Start Point</strong>${knownStart ? `<br>${escHtml(knownStart)}` : ''}<br>${escHtml(t.start_coords)}<br>${new Date(t.start_time).toLocaleString()}`);
+
+                (t.stops || []).forEach((st, sIdx) => {
+                    const stopKey = `${Number(st.latitude).toFixed(4)},${Number(st.longitude).toFixed(4)}`;
+                    const stopKnown = placeNameCache[stopKey] || '';
+                    const buildStopPopup = (place) => `<strong>${escHtml(t.plate_number)} — Parking / Stop #${sIdx + 1}</strong>${place ? `<br>${escHtml(place)}` : ''}<br>Duration: ${st.duration_mins} min<br>${new Date(st.start_time).toLocaleTimeString()} → ${new Date(st.end_time).toLocaleTimeString()}<br>Ignition: ${st.ignition_on ? 'Idle (ON)' : 'Parked (OFF)'}<br>${escHtml(st.coords)}`;
+                    L.circle([st.latitude, st.longitude], {
+                        radius: 65,
+                        color: '#f59e0b',
+                        weight: 2,
+                        dashArray: '5, 4',
+                        fillColor: '#f59e0b',
+                        fillOpacity: 0.22
+                    }).addTo(pinLayer).bindPopup(buildStopPopup(stopKnown));
+                    const stopMarker = L.marker([st.latitude, st.longitude], { icon: makePin(`P${sIdx + 1}`, '#f59e0b') }).addTo(pinLayer)
+                        .bindPopup(buildStopPopup(stopKnown));
+                    stopMarker.on('click', () => {
+                        if (!placeNameCache[stopKey]) {
+                            resolvePlaceName(st.latitude, st.longitude).then(name => {
+                                if (name) stopMarker.setPopupContent(buildStopPopup(name));
+                            });
+                        }
+                    });
+                });
+
+                const endMarker = L.marker(end, { icon: makePin('E', '#EF4444') }).addTo(pinLayer)
+                    .bindPopup(`<strong>${escHtml(t.plate_number)} — End Point</strong>${knownEnd ? `<br>${escHtml(knownEnd)}` : ''}<br>${escHtml(t.end_coords)}<br>${new Date(t.end_time).toLocaleString()}`);
+
+                if (isSingle) {
+                    document.getElementById('routeStartLabel').textContent = knownStart || t.start_coords;
+                    document.getElementById('routeEndLabel').textContent = knownEnd || t.end_coords;
+                    document.getElementById('routeDistLabel').textContent = `${Number(t.distance_km || 0).toFixed(2)} km`;
+                    pill.classList.add('visible');
+                }
+
+                Promise.all([
+                    resolvePlaceName(start[0], start[1]),
+                    resolvePlaceName(end[0], end[1]),
+                ]).then(([sName, eName]) => {
+                    if (gen !== renderGeneration) return;
+                    if (sName) {
+                        startMarker.setPopupContent(`<strong>${escHtml(t.plate_number)} — Start Point</strong><br>${escHtml(sName)}<br>${escHtml(t.start_coords)}<br>${new Date(t.start_time).toLocaleString()}`);
+                    }
+                    if (eName) {
+                        endMarker.setPopupContent(`<strong>${escHtml(t.plate_number)} — End Point</strong><br>${escHtml(eName)}<br>${escHtml(t.end_coords)}<br>${new Date(t.end_time).toLocaleString()}`);
+                    }
+                    if (isSingle && selectedVehicleIds.has(vId)) {
+                        document.getElementById('routeStartLabel').textContent = sName || t.start_coords;
+                        document.getElementById('routeEndLabel').textContent = eName || t.end_coords;
+                    }
+                    const sCell = document.getElementById(`trip-start-loc-${vId}`);
+                    const eCell = document.getElementById(`trip-end-loc-${vId}`);
+                    if (sCell && sName) sCell.textContent = sName;
+                    if (eCell && eName) eCell.textContent = eName;
+                });
+            }
+        });
+
+        if (shouldFitBounds && allCoords.length > 0) {
+            tripsMap.fitBounds(L.latLngBounds(allCoords), { padding: [40, 40], maxZoom: 15 });
+        }
+
+        buildPlaybackTimeline(selectedTrips);
+
+        if (isSingle) {
+            const t = selectedTrips[0];
+            const carColor = getVehicleColor(t.vehicle_id);
+            const stops = t.stops || [];
+            const chips = [
+                `<button type="button" onclick="jumpToPlaybackTime('${t.start_time}')" style="padding:4px 10px; border-radius:999px; border:1px solid #20C997; background:rgba(32,201,151,0.14); color:#20C997; cursor:pointer; font-size:11px;">● Start (${new Date(t.start_time).toLocaleTimeString()})</button>`
+            ];
+            stops.forEach((st, sIdx) => {
+                chips.push(`<span style="color:#64748b;">→</span><button type="button" onclick="jumpToPlaybackTime('${st.start_time}')" style="padding:4px 10px; border-radius:999px; border:1px solid #f59e0b; background:rgba(245,158,11,0.14); color:#f59e0b; cursor:pointer; font-size:11px;">P${sIdx + 1}: ${st.duration_mins}m (${st.ignition_on ? 'Idle' : 'Parked'})</button>`);
+            });
+            chips.push(`<span style="color:#64748b;">→</span><button type="button" onclick="jumpToPlaybackTime('${t.end_time}')" style="padding:4px 10px; border-radius:999px; border:1px solid #EF4444; background:rgba(239,68,68,0.14); color:#EF4444; cursor:pointer; font-size:11px;">● End (${new Date(t.end_time).toLocaleTimeString()})</button>`);
+            timelineEl.innerHTML = chips.join('');
+
+            const dayTag = t.active_date ? (t.is_today ? `Today (${t.active_date})` : `Last Active Day (${t.active_date})`) : 'Custom Range';
+            metaEl.innerHTML = `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${carColor};margin-right:6px;vertical-align:middle;"></span>${escHtml(t.plate_number)} • ${dayTag} • Driver: ${escHtml(t.driver)} • ${t.distance_km.toFixed(2)} km • ${stops.length} stop(s)`;
+        } else {
+            document.getElementById('routeStartLabel').textContent = `${selectedTrips.length} Vehicles`;
+            document.getElementById('routeEndLabel').textContent = 'Multi-Car Playback';
+            document.getElementById('routeDistLabel').textContent = `${totalDist.toFixed(2)} km total`;
+            pill.classList.add('visible');
+
+            const modeLabel = pbMode === 'time' ? 'Time-Synced Playback' : 'Simultaneous Playback';
+            metaEl.textContent = `${selectedTrips.length} vehicles selected • ${modeLabel} • Combined distance: ${totalDist.toFixed(2)} km`;
+
+            timelineEl.innerHTML = selectedTrips.map(t => {
+                const vId = Number(t.vehicle_id);
+                const carColor = getVehicleColor(vId);
+                return `<span style="display:inline-flex; align-items:center; gap:6px; padding:4px 8px 4px 10px; border-radius:999px; border:1px solid ${carColor}; background:${carColor}1a; font-size:11px;">
+                    <button type="button" onclick="focusTripVehicle(${vId})" style="background:none; border:none; color:inherit; cursor:pointer; font-size:11px; display:inline-flex; align-items:center; gap:6px; padding:0;">
+                        <span style="width:8px; height:8px; border-radius:50%; background:${carColor}; display:inline-block;"></span>
+                        <strong>${escHtml(t.plate_number)}</strong>
+                        <span style="color:var(--text-secondary);">${Number(t.distance_km || 0).toFixed(2)} km</span>
+                    </button>
+                    <button type="button" onclick="removeTripVehicle(${vId})" title="Remove from playback" style="background:none; border:none; color:var(--text-secondary); cursor:pointer; font-size:13px; line-height:1; padding:0 2px;">&times;</button>
+                </span>`;
+            }).join('');
+        }
+
+        slider.max = Math.max(0, pbTotalSteps - 1);
         slider.value = 0;
         pbIdx = 0;
-        if (pbPoints.length) renderTripStep(0);
-        else document.getElementById('tripPbInfo').textContent = '0/0';
+        if (pbTotalSteps > 0) renderTripStep(0);
+        else infoEl.textContent = '0/0';
+        if (heatVisible) renderTripHeatmap();
     }
 
+    function toggleTripSelection(vehicleId) {
+        hasUserSelected = true;
+        const vId = Number(vehicleId);
+        if (selectedVehicleIds.has(vId)) selectedVehicleIds.delete(vId);
+        else selectedVehicleIds.add(vId);
+        renderSelectedTrips(true);
+    }
+
+    window.focusTripVehicle = function (vehicleId) {
+        const vId = Number(vehicleId);
+        const marker = pbMarkers[vId];
+        if (marker) {
+            tripsMap.panTo(marker.getLatLng(), { animate: true, duration: 0.3 });
+            marker.openPopup();
+            return;
+        }
+        const poly = tripRouteLayers[vId];
+        if (poly && poly.getBounds().isValid()) {
+            tripsMap.fitBounds(poly.getBounds(), { padding: [40, 40], maxZoom: 15 });
+        }
+    };
+
+    window.removeTripVehicle = function (vehicleId) {
+        hasUserSelected = true;
+        selectedVehicleIds.delete(Number(vehicleId));
+        renderSelectedTrips(true);
+    };
+
     window.jumpToPlaybackTime = function (isoTime) {
-        if (!pbPoints.length) return;
+        if (!pbTotalSteps) return;
         stopTripPlayback();
         const targetMs = new Date(isoTime).getTime();
         let bestIdx = 0;
         let bestDiff = Infinity;
-        pbPoints.forEach((p, i) => {
-            const diff = Math.abs(new Date(p.timestamp).getTime() - targetMs);
-            if (diff < bestDiff) { bestDiff = diff; bestIdx = i; }
-        });
+        if (pbMode === 'time') {
+            pbTimestamps.forEach((ms, i) => {
+                const diff = Math.abs(ms - targetMs);
+                if (diff < bestDiff) { bestDiff = diff; bestIdx = i; }
+            });
+        } else if (pbMode === 'single') {
+            const selectedTrips = getSelectedTrips();
+            const pts = selectedTrips.length ? (selectedTrips[0].points || []) : [];
+            pts.forEach((p, i) => {
+                const diff = Math.abs(new Date(p.timestamp).getTime() - targetMs);
+                if (diff < bestDiff) { bestDiff = diff; bestIdx = i; }
+            });
+        }
         renderTripStep(bestIdx);
     };
 
-    document.getElementById('tripPbPlay').addEventListener('click', function () {
-        if (!pbPoints.length) return;
-        if (pbTimer) { stopTripPlayback(); return; }
-        if (pbIdx >= pbPoints.length - 1) pbIdx = 0;
-        this.innerHTML = '<i class="fa-solid fa-pause"></i>';
+    function startPlaybackInterval() {
         const ms = Number(document.getElementById('tripPbSpeed').value || 300);
+        if (pbTimer) clearInterval(pbTimer);
         pbTimer = setInterval(() => {
-            if (pbIdx >= pbPoints.length - 1) { stopTripPlayback(); return; }
+            if (pbIdx >= pbTotalSteps - 1) { stopTripPlayback(); return; }
             renderTripStep(pbIdx + 1);
         }, ms);
+    }
+
+    document.getElementById('tripPbPlay').addEventListener('click', function () {
+        if (!pbTotalSteps) return;
+        if (pbTimer) { stopTripPlayback(); return; }
+        if (pbIdx >= pbTotalSteps - 1) pbIdx = 0;
+        this.innerHTML = '<i class="fa-solid fa-pause"></i>';
+        startPlaybackInterval();
+    });
+    document.getElementById('tripPbSpeed').addEventListener('change', () => {
+        if (pbTimer) startPlaybackInterval();
     });
     document.getElementById('tripPbReset').addEventListener('click', () => { stopTripPlayback(); renderTripStep(0); });
     document.getElementById('tripPbSlider').addEventListener('input', (e) => { stopTripPlayback(); renderTripStep(Number(e.target.value)); });
 
-    let tripFullView = false;
-    document.getElementById('tripFullViewBtn').addEventListener('click', function () {
-        tripFullView = !tripFullView;
-        const card = document.getElementById('tripsMapCard');
-        const mapEl = document.getElementById('tripsMap');
-        if (tripFullView) {
-            card.style.cssText = 'position:fixed; inset:0; z-index:2500; margin:0; padding:16px; border-radius:0; display:flex; flex-direction:column;';
-            mapEl.style.height = 'calc(100vh - 130px)';
-            this.innerHTML = '<i class="fa-solid fa-compress"></i> Exit Full View';
-        } else {
-            card.style.cssText = 'padding:20px; margin-bottom:20px;';
-            mapEl.style.height = '340px';
-            this.innerHTML = '<i class="fa-solid fa-expand"></i> Full View';
+    document.getElementById('selectAllTripsChk').addEventListener('change', function () {
+        hasUserSelected = true;
+        selectedVehicleIds.clear();
+        if (this.checked) {
+            cachedTrips.forEach(t => selectedVehicleIds.add(Number(t.vehicle_id)));
         }
+        renderSelectedTrips(this.checked);
+    });
+    document.getElementById('selectAllTripsBtn').addEventListener('click', () => {
+        hasUserSelected = true;
+        selectedVehicleIds.clear();
+        cachedTrips.forEach(t => selectedVehicleIds.add(Number(t.vehicle_id)));
+        renderSelectedTrips(true);
+    });
+    document.getElementById('clearTripsSelectionBtn').addEventListener('click', () => {
+        hasUserSelected = true;
+        selectedVehicleIds.clear();
+        renderSelectedTrips(false);
+    });
+
+    document.getElementById('tripSnapRoadBtn').addEventListener('click', function () {
+        snapToRoad = !snapToRoad;
+        this.style.borderColor = snapToRoad ? '#20C997' : '';
+        this.style.color = snapToRoad ? '#20C997' : '';
+        renderSelectedTrips(false);
+    });
+
+    // Map zoom & fit controls (matching Live Tracking)
+    document.getElementById('mapZoomInBtn').addEventListener('click', () => tripsMap.zoomIn());
+    document.getElementById('mapZoomOutBtn').addEventListener('click', () => tripsMap.zoomOut());
+    document.getElementById('mapFitRouteBtn').addEventListener('click', () => {
+        const layers = Object.values(tripRouteLayers).filter(l => l && l.getLatLngs && l.getLatLngs().length);
+        if (layers.length) {
+            const bounds = L.latLngBounds([]);
+            layers.forEach(l => bounds.extend(l.getBounds()));
+            if (bounds.isValid()) {
+                tripsMap.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
+                return;
+            }
+        }
+        tripsMap.setView([5.7414, 0.0382], 13);
+    });
+
+    // Full-view Map Toggle (matching Live Tracking)
+    function toggleTripFullView() {
+        const container = document.getElementById('tripsMapContainer');
+        const isFull = container.classList.toggle('is-fullview');
+        const btn1 = document.getElementById('tripFullViewBtn');
+        const btn2 = document.getElementById('mapFullscreenBtn');
+        btn1.innerHTML = isFull
+            ? '<i class="fa-solid fa-compress"></i> Exit Full View'
+            : '<i class="fa-solid fa-expand"></i> Full View';
+        btn2.innerHTML = isFull
+            ? '<i class="fa-solid fa-compress"></i>'
+            : '<i class="fa-solid fa-expand"></i>';
         setTimeout(() => tripsMap.invalidateSize(), 150);
+    }
+    document.getElementById('tripFullViewBtn').addEventListener('click', toggleTripFullView);
+    document.getElementById('mapFullscreenBtn').addEventListener('click', toggleTripFullView);
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && document.getElementById('tripsMapContainer').classList.contains('is-fullview')) {
+            toggleTripFullView();
+        }
+    });
+
+    // Toolbar layer toggles (matching Live Tracking)
+    const geofenceOverlay = L.layerGroup();
+    let geofencesVisible = false;
+    document.getElementById('btnToggleGeofences').addEventListener('click', async function () {
+        geofencesVisible = !geofencesVisible;
+        this.style.borderColor = geofencesVisible ? '#20C997' : '';
+        this.style.color = geofencesVisible ? '#20C997' : '';
+        if (!geofencesVisible) {
+            tripsMap.removeLayer(geofenceOverlay);
+            return;
+        }
+        geofenceOverlay.clearLayers();
+        const res = await fetch('/api/geofences/');
+        if (res.ok) {
+            const data = await res.json();
+            (data.geofences || []).forEach(g => {
+                L.circle([g.latitude, g.longitude], { radius: g.radius_meters, color: '#20C997', fillOpacity: 0.15 })
+                    .addTo(geofenceOverlay)
+                    .bindPopup(`<strong>${escHtml(g.name)}</strong> (${g.radius_meters}m)`);
+            });
+        }
+        geofenceOverlay.addTo(tripsMap);
+    });
+
+    const trafficOverlay = L.tileLayer('https://mt1.google.com/vt/lyrs=h,traffic&x={x}&y={y}&z={z}', { maxZoom: 19, opacity: 0.85 });
+    let trafficVisible = false;
+    document.getElementById('btnToggleTraffic').addEventListener('click', function () {
+        trafficVisible = !trafficVisible;
+        this.style.borderColor = trafficVisible ? '#2F6BF2' : '';
+        this.style.color = trafficVisible ? '#2F6BF2' : '';
+        if (trafficVisible) trafficOverlay.addTo(tripsMap);
+        else tripsMap.removeLayer(trafficOverlay);
+    });
+
+    document.getElementById('btnToggleHeatmap').addEventListener('click', function () {
+        heatVisible = !heatVisible;
+        this.style.borderColor = heatVisible ? '#FD7E14' : '';
+        this.style.color = heatVisible ? '#FD7E14' : '';
+        if (!heatVisible) {
+            tripsMap.removeLayer(heatOverlay);
+            return;
+        }
+        renderTripHeatmap();
+        heatOverlay.addTo(tripsMap);
+    });
+
+    document.getElementById('btnTogglePlayback').addEventListener('click', function () {
+        const bar = document.getElementById('playbackBar');
+        const open = bar.classList.toggle('visible');
+        this.style.borderColor = open ? '#20C997' : '';
+        this.style.color = open ? '#20C997' : '';
+        if (!open) stopTripPlayback();
+    });
+
+    document.getElementById('btnToggleMapStyle').addEventListener('click', function () {
+        isSatellite = !isSatellite;
+        [streetLayer, satelliteHybrid, googleRoadsLayer, osmLayer].forEach(layer => {
+            if (tripsMap.hasLayer(layer)) tripsMap.removeLayer(layer);
+        });
+        if (isSatellite) {
+            satelliteHybrid.addTo(tripsMap);
+            document.getElementById('tripsMap').classList.add('satellite-active');
+            this.innerHTML = '<i class="fa-solid fa-map"></i> Street Map';
+        } else {
+            streetLayer.addTo(tripsMap);
+            document.getElementById('tripsMap').classList.remove('satellite-active');
+            this.innerHTML = '<i class="fa-solid fa-layer-group"></i> Satellite';
+        }
     });
 
     async function loadTrips() {
@@ -543,37 +1479,94 @@ body {
         const tbody = document.getElementById('tripsTableBody');
         cachedTrips = data.trips || [];
         if (!cachedTrips.length) {
-            routeLayer.setLatLngs([]);
+            selectedVehicleIds.clear();
+            lastRenderedSignature = '';
+            routesGroup.clearLayers();
+            tripRouteLayers = {};
             pinLayer.clearLayers();
+            clearPlaybackMarkers();
+            heatOverlay.clearLayers();
             document.getElementById('tripStopsTimeline').innerHTML = '';
-            document.getElementById('tripStartEndText').textContent = '';
+            document.getElementById('routeSummaryPill').classList.remove('visible');
+            document.getElementById('routeStartLabel').textContent = '--';
+            document.getElementById('routeEndLabel').textContent = '--';
+            document.getElementById('routeDistLabel').textContent = '';
             document.getElementById('tripRouteMeta').textContent = 'No trips found in the selected date/time range.';
-            tbody.innerHTML = '<tr><td colspan="7" style="color:#8a99ad;">No telemetry trips recorded in this date/time range.</td></tr>';
+            document.getElementById('tripPbSlider').max = 0;
+            document.getElementById('tripPbSlider').value = 0;
+            document.getElementById('tripPbInfo').textContent = '0/0';
+            tbody.innerHTML = '<tr><td colspan="8" style="color:var(--text-secondary);">No telemetry trips recorded in this date/time range.</td></tr>';
+            syncTableSelectionUI();
             return;
         }
-        if (!pbTimer) selectTrip(Math.min(selectedTripIdx, cachedTrips.length - 1));
-        tbody.innerHTML = cachedTrips.map((t, i) => `<tr data-idx="${i}" style="cursor:pointer;" class="${i === selectedTripIdx ? 'selected-row' : ''}">
-            <td><strong>${t.plate_number}</strong></td>
-            <td>${t.driver}</td>
-            <td style="color:${t.status === 'Active' ? '#20c997' : '#8a99ad'};">${t.status}</td>
-            <td style="font-size:11px;"><span style="color:#20C997;">${t.start_coords}</span><br><span style="color:#EF4444;">${t.end_coords}</span></td>
-            <td>${t.distance_km.toFixed(2)} km</td>
-            <td>${t.avg_speed} / ${t.max_speed} km/h</td>
-            <td>${t.duration_mins} min</td>
-        </tr>`).join('');
-        tbody.querySelectorAll('tr[data-idx]').forEach(tr => {
-            tr.addEventListener('click', () => selectTrip(Number(tr.dataset.idx)));
+        const validIds = new Set(cachedTrips.map(t => Number(t.vehicle_id)));
+        Array.from(selectedVehicleIds).forEach(id => {
+            if (!validIds.has(id)) selectedVehicleIds.delete(id);
         });
+        if (!hasUserSelected && selectedVehicleIds.size === 0 && cachedTrips.length > 0) {
+            selectedVehicleIds.add(Number(cachedTrips[0].vehicle_id));
+        }
+        tbody.innerHTML = cachedTrips.map((t) => {
+            const vId = Number(t.vehicle_id);
+            const carColor = getVehicleColor(vId);
+            const startKey = `${Number(t.start_lat).toFixed(4)},${Number(t.start_lng).toFixed(4)}`;
+            const endKey = `${Number(t.end_lat).toFixed(4)},${Number(t.end_lng).toFixed(4)}`;
+            const sLabel = placeNameCache[startKey] || t.start_coords;
+            const eLabel = placeNameCache[endKey] || t.end_coords;
+            const isSel = selectedVehicleIds.has(vId);
+            return `<tr data-vehicle-id="${vId}" style="cursor:pointer; border-left:3px solid ${isSel ? carColor : 'transparent'}; background:${isSel ? carColor + '14' : ''};" class="${isSel ? 'selected-row' : ''}">
+                <td style="text-align:center;"><input type="checkbox" class="trip-select-chk" data-vehicle-id="${vId}" ${isSel ? 'checked' : ''} style="cursor:pointer; accent-color:${carColor}; width:15px; height:15px;"></td>
+                <td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${carColor};margin-right:7px;vertical-align:middle;"></span><strong>${escHtml(t.plate_number)}</strong></td>
+                <td>${escHtml(t.driver)}</td>
+                <td style="color:${t.status === 'Active' ? '#20c997' : '#8a99ad'};">${escHtml(t.status)}</td>
+                <td style="font-size:11px;"><span id="trip-start-loc-${vId}" style="color:#20C997;">${escHtml(sLabel)}</span><br><span id="trip-end-loc-${vId}" style="color:#EF4444;">${escHtml(eLabel)}</span></td>
+                <td>${t.distance_km.toFixed(2)} km</td>
+                <td>${t.avg_speed} / ${t.max_speed} km/h</td>
+                <td>${t.duration_mins} min</td>
+            </tr>`;
+        }).join('');
+        tbody.querySelectorAll('tr[data-vehicle-id]').forEach(tr => {
+            const vId = Number(tr.dataset.vehicleId);
+            tr.addEventListener('click', () => toggleTripSelection(vId));
+            const chk = tr.querySelector('.trip-select-chk');
+            if (chk) {
+                chk.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    toggleTripSelection(vId);
+                });
+            }
+        });
+        // Resolve town & road labels for all table rows
+        cachedTrips.forEach((t) => {
+            const vId = Number(t.vehicle_id);
+            resolvePlaceName(t.start_lat, t.start_lng).then(sName => {
+                const el = document.getElementById(`trip-start-loc-${vId}`);
+                if (el && sName) el.textContent = sName;
+            });
+            resolvePlaceName(t.end_lat, t.end_lng).then(eName => {
+                const el = document.getElementById(`trip-end-loc-${vId}`);
+                if (el && eName) el.textContent = eName;
+            });
+        });
+        syncTableSelectionUI();
+        const sig = getSelectionSignature(getSelectedTrips());
+        if (!pbTimer && sig !== lastRenderedSignature) {
+            renderSelectedTrips(lastRenderedSignature === '');
+        }
     }
     document.getElementById('tripFilterForm').addEventListener('submit', (e) => {
         e.preventDefault();
-        selectedTripIdx = 0;
+        hasUserSelected = false;
+        selectedVehicleIds.clear();
+        lastRenderedSignature = '';
         loadTrips();
     });
     document.getElementById('tripResetFilterBtn').addEventListener('click', () => {
         document.getElementById('tripStartInput').value = '';
         document.getElementById('tripEndInput').value = '';
-        selectedTripIdx = 0;
+        hasUserSelected = false;
+        selectedVehicleIds.clear();
+        lastRenderedSignature = '';
         loadTrips();
     });
     loadTrips();
