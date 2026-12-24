@@ -1304,6 +1304,10 @@
             const plateBorder = v.id === selectedVehicleId ? '2px solid #FFFFFF' : 'none';
             const opacity = v.is_online ? '1' : '0.78';
             const deg = vehicleHeadingState[v.id] !== undefined ? vehicleHeadingState[v.id] : Number(v.angle || 0);
+            const riderClean = v.driver && v.driver !== 'Unassigned' ? String(v.driver).trim() : '';
+            const riderStyle = riderClean
+                ? 'display:block; font-size:10.5px; font-weight:500; opacity:0.94; text-align:center; margin-top:1px;'
+                : 'display:none; font-size:10.5px; font-weight:500; opacity:0.94; text-align:center; margin-top:1px;';
             return L.divIcon({
                 className: 'custom-vehicle-marker',
                 html: `<div class="live-marker-wrap" style="display:flex; flex-direction:column; align-items:center; transform:translate(-50%, -50%); opacity:${opacity};">
@@ -1316,8 +1320,9 @@
                             </svg>
                         </span>
                     </div>
-                    <div class="live-car-plate" style="background:${carColor}; color:#ffffff; padding:3px 10px; border-radius:6px; font-size:12px; font-weight:600; white-space:nowrap; border:${plateBorder}; margin-top:6px; box-shadow:0 2px 8px rgba(0,0,0,0.22);">
-                        ${escHtml(v.plate_number)}
+                    <div class="live-car-plate" style="background:${carColor}; color:#ffffff; padding:3px 10px; border-radius:6px; font-size:12px; font-weight:600; white-space:nowrap; border:${plateBorder}; margin-top:6px; box-shadow:0 2px 8px rgba(0,0,0,0.22); text-align:center;">
+                        <div class="live-car-plate-num">${escHtml(v.plate_number)}</div>
+                        <div class="live-car-rider" style="${riderStyle}">${riderClean ? `<i class="fa-solid fa-user" style="font-size:9px;margin-right:3px;"></i>${escHtml(riderClean)}` : ''}</div>
                     </div>
                 </div>`,
                 iconSize: [0, 0],
@@ -1347,7 +1352,21 @@
             if (plateEl) {
                 plateEl.style.background = carColor;
                 plateEl.style.border = plateBorder;
-                plateEl.textContent = v.plate_number;
+            }
+            const plateNumEl = el.querySelector('.live-car-plate-num');
+            if (plateNumEl) {
+                plateNumEl.textContent = v.plate_number;
+            }
+            const riderEl = el.querySelector('.live-car-rider');
+            if (riderEl) {
+                const riderClean = v.driver && v.driver !== 'Unassigned' ? String(v.driver).trim() : '';
+                if (riderClean) {
+                    riderEl.style.display = 'block';
+                    riderEl.innerHTML = `<i class="fa-solid fa-user" style="font-size:9px;margin-right:3px;"></i>${escHtml(riderClean)}`;
+                } else {
+                    riderEl.style.display = 'none';
+                    riderEl.textContent = '';
+                }
             }
         }
 
@@ -2159,8 +2178,12 @@
             }
             document.getElementById('pbPlayBtn').innerHTML = '<i class="fa-solid fa-play"></i>';
         }
-        function makeCarPlaybackIcon(angle, speed) {
+        function makeCarPlaybackIcon(angle, speed, riderName = '') {
             const deg = Number(angle || 0);
+            const riderClean = riderName && riderName !== 'Unassigned' ? String(riderName).trim() : '';
+            const riderHtml = riderClean
+                ? `<div class="pb-car-rider" style="font-size:10.5px;font-weight:500;opacity:0.94;text-align:center;margin-top:1px;"><i class="fa-solid fa-user" style="font-size:9px;margin-right:3px;"></i>${escHtml(riderClean)}</div>`
+                : '';
             return L.divIcon({
                 className: 'car-playback-marker',
                 html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);">
@@ -2170,8 +2193,9 @@
                             <path d="M12 2.5 L19.5 20.5 L12 16.2 Z" fill="#CBD5E1"/>
                         </svg>
                     </div>
-                    <div class="pb-car-label" style="background:#00D8EB;color:#ffffff;padding:3px 10px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap;margin-top:6px;box-shadow:0 2px 8px rgba(0,0,0,0.22);">
-                        ${Math.round(speed || 0)} km/h
+                    <div style="background:#00D8EB;color:#ffffff;padding:3px 10px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap;margin-top:6px;box-shadow:0 2px 8px rgba(0,0,0,0.22);text-align:center;">
+                        <div class="pb-car-label">${Math.round(speed || 0)} km/h</div>
+                        ${riderHtml}
                     </div>
                 </div>`,
                 iconSize: [0, 0],
@@ -2190,7 +2214,8 @@
             }
             const pos = [sample.lat, sample.lng];
             if (!playbackMarker) {
-                playbackMarker = L.marker(pos, { icon: makeCarPlaybackIcon(playbackSmoothedAngle, sample.speed), zIndexOffset: 1000 }).addTo(map);
+                const activeVeh = latestVehicles.find(x => x.id === (playbackVehicleId || selectedVehicleId));
+                playbackMarker = L.marker(pos, { icon: makeCarPlaybackIcon(playbackSmoothedAngle, sample.speed, activeVeh ? activeVeh.driver : ''), zIndexOffset: 1000 }).addTo(map);
             } else {
                 playbackMarker.setLatLng(pos);
                 const el = playbackMarker.getElement();

@@ -650,6 +650,10 @@
             const carColor = getVehicleColor(v);
             const opacity = v.is_online ? '1' : '0.78';
             const deg = Number(v.angle || 0);
+            const riderClean = v.driver && v.driver !== 'Unassigned' ? String(v.driver).trim() : '';
+            const riderHtml = riderClean
+                ? `<div style="font-size:10px; font-weight:500; opacity:0.94; text-align:center; margin-top:1px;"><i class="fa-solid fa-user" style="font-size:8.5px; margin-right:3px;"></i>${escHtml(riderClean)}</div>`
+                : '';
             return L.divIcon({
                 className: 't25-pin-wrapper',
                 html: `<div style="position:relative; display:flex; flex-direction:column; align-items:center; transform:translate(-50%, -50%); opacity:${opacity};">
@@ -662,8 +666,9 @@
                             </svg>
                         </span>
                     </div>
-                    <div style="background:${carColor}; color:#ffffff; padding:3px 10px; border-radius:6px; font-size:11.5px; font-weight:600; white-space:nowrap; margin-top:5px; box-shadow:0 2px 8px rgba(0,0,0,0.22);">
-                        ${escHtml(v.plate_number)}
+                    <div style="background:${carColor}; color:#ffffff; padding:3px 10px; border-radius:6px; font-size:11.5px; font-weight:600; white-space:nowrap; margin-top:5px; box-shadow:0 2px 8px rgba(0,0,0,0.22); text-align:center;">
+                        <div>${escHtml(v.plate_number)}</div>
+                        ${riderHtml}
                     </div>
                 </div>`,
                 iconSize: [0, 0],

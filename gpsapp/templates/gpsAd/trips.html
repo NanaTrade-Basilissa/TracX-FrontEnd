@@ -630,6 +630,34 @@ body {
     display: none;
 }
 
+.pb-card-rider {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 12px;
+    font-weight: 700;
+    color: #111827;
+}
+
+.pb-card-rider i {
+    color: #3B82F6;
+    font-size: 11px;
+    width: 13px;
+    text-align: center;
+}
+
+.pb-plate-rider {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 500;
+    opacity: 0.94;
+    text-align: center;
+    margin-top: 1px;
+}
+
 .pb-car-anchor {
     display: flex;
     flex-direction: column;
@@ -1956,7 +1984,7 @@ body {
         document.getElementById('tripPbPlay').innerHTML = '<i class="fa-solid fa-play"></i>';
     }
 
-    function makeCarPlaybackIcon(sample, plate, badgeColor, showCard, addrText = '') {
+    function makeCarPlaybackIcon(sample, plate, badgeColor, showCard, addrText = '', driverName = '', driverPhone = '') {
         const deg = Number(sample.angle || 0);
         const spd = Math.round(sample.speed || 0);
         const statusText = spd > 80 ? 'Overspeed' : (spd < 2 ? (sample.ignition ? 'Idle' : 'Parked') : 'Normal');
@@ -1965,6 +1993,13 @@ body {
         const sig = sample.gsm_signal !== null && sample.gsm_signal !== undefined ? sample.gsm_signal : '--';
         const batt = formatBatteryPct(sample.battery_voltage);
         const timeText = formatLocalTimestamp(sample.ms || Date.now());
+        const riderClean = driverName ? String(driverName).trim() : '';
+        const driverLabel = riderClean
+            ? (driverPhone ? `${riderClean} • ${driverPhone}` : riderClean)
+            : 'Unassigned';
+        const plateRiderHtml = riderClean && riderClean !== 'Unassigned'
+            ? `<span class="pb-plate-rider"><i class="fa-solid fa-user" style="font-size:9px;margin-right:3px;"></i>${escHtml(riderClean)}</span>`
+            : '';
         return L.divIcon({
             className: 'car-playback-marker',
             html: `<div class="pb-marker-wrap">
@@ -1977,6 +2012,7 @@ body {
                             <span class="pb-card-batt">${batt}</span>
                         </span>
                     </div>
+                    <div class="pb-card-rider"><i class="fa-solid fa-user"></i> <span class="pb-card-driver">${escHtml(driverLabel)}</span></div>
                     <div class="pb-card-grid">
                         <div><i class="fa-solid fa-link"></i> <span class="pb-card-status">${statusText}</span></div>
                         <div><i class="fa-solid fa-satellite-dish"></i> <span>GPS</span></div>
@@ -1992,7 +2028,7 @@ body {
                             <path d="M12 2.5 L19.5 20.5 L12 16.2 Z" fill="#CBD5E1"/>
                         </svg>
                     </div>
-                    <div class="pb-plate-badge" style="background:${badgeColor};">${escHtml(plate || 'Vehicle')}</div>
+                    <div class="pb-plate-badge" style="background:${badgeColor};">${escHtml(plate || 'Vehicle')}${plateRiderHtml}</div>
                 </div>
             </div>`,
             iconSize: [0, 0],
@@ -2000,7 +2036,7 @@ body {
         });
     }
 
-    function updateMarkerCardDom(el, sample, showCard, addrText) {
+    function updateMarkerCardDom(el, sample, showCard, addrText, driverName, driverPhone) {
         if (!el) return;
         const rotEl = el.querySelector('.pb-car-rot');
         if (rotEl) rotEl.style.transform = `rotate(${Number(sample.angle || 0)}deg)`;
@@ -2028,6 +2064,15 @@ body {
             const addrEl = el.querySelector('.pb-card-addr');
             if (addrEl) addrEl.textContent = addrText;
         }
+        if (driverName !== undefined) {
+            const driverEl = el.querySelector('.pb-card-driver');
+            if (driverEl) {
+                const riderClean = driverName ? String(driverName).trim() : '';
+                driverEl.textContent = riderClean
+                    ? (driverPhone ? `${riderClean} • ${driverPhone}` : riderClean)
+                    : 'Unassigned';
+            }
+        }
     }
 
     function shouldShowCardForVehicle(vId) {
@@ -2043,7 +2088,7 @@ body {
         pbLatestSamples[vId] = { t, sample, badgeColor };
 
         if (!pbMarkers[vId]) {
-            const icon = makeCarPlaybackIcon(sample, t.plate_number, badgeColor, showCard, addrText || '');
+            const icon = makeCarPlaybackIcon(sample, t.plate_number, badgeColor, showCard, addrText || '', t.driver || '', t.driver_phone || '');
             const marker = L.marker(pos, { icon, zIndexOffset: showCard ? 1200 : 1000, opacity })
                 .addTo(tripsMap);
             marker.on('click', () => {
@@ -2055,7 +2100,7 @@ body {
                         const visible = shouldShowCardForVehicle(idNum);
                         m.setZIndexOffset(visible ? 1200 : 1000);
                         const pKey = `${Number(latest.sample.lat).toFixed(4)},${Number(latest.sample.lng).toFixed(4)}`;
-                        updateMarkerCardDom(m.getElement(), latest.sample, visible, placeNameCache[pKey]);
+                        updateMarkerCardDom(m.getElement(), latest.sample, visible, placeNameCache[pKey], latest.t.driver || '', latest.t.driver_phone || '');
                     }
                 });
             });
@@ -2067,7 +2112,7 @@ body {
         marker.setLatLng(pos);
         marker.setOpacity(opacity);
         marker.setZIndexOffset(showCard ? 1200 : 1000);
-        updateMarkerCardDom(marker.getElement(), sample, showCard, addrText);
+        updateMarkerCardDom(marker.getElement(), sample, showCard, addrText, t.driver || '', t.driver_phone || '');
         return marker;
     }
 
