@@ -523,15 +523,15 @@ body {
 /* --- Live Telemetry Callout Card & Car Arrow Marker --- */
 .pb-marker-wrap {
     position: relative;
-    width: 0;
-    height: 0;
+    width: 34px;
+    height: 34px;
     pointer-events: auto;
 }
 
 .pb-live-card {
     position: absolute;
-    left: 0;
-    bottom: 27px;
+    left: 50%;
+    bottom: calc(100% + 10px);
     transform: translateX(-50%);
     background: #ffffff;
     color: #1f2937;
@@ -661,15 +661,13 @@ body {
 
 .pb-car-anchor {
     position: relative;
-    width: 0;
-    height: 0;
+    width: 34px;
+    height: 34px;
 }
 
 .pb-car-arrow-circle {
     position: absolute;
-    left: 0;
-    top: 0;
-    transform: translate(-50%, -50%);
+    inset: 0;
     width: 34px;
     height: 34px;
     border-radius: 50%;
@@ -678,12 +676,17 @@ body {
     align-items: center;
     justify-content: center;
     box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.48), inset 0 -2px 4px rgba(0, 0, 0, 0.22), 0 3px 9px rgba(0, 0, 0, 0.34);
+    transition: transform 0.2s ease;
+}
+
+#tripsMap.zoom-low .pb-car-arrow-circle {
+    transform: scale(0.78);
 }
 
 .pb-plate-badge {
     position: absolute;
-    left: 0;
-    top: 22px;
+    left: 50%;
+    top: calc(100% + 5px);
     transform: translateX(-50%);
     padding: 3px 10px;
     border-radius: 6px;
@@ -1382,6 +1385,18 @@ body {
 
     const tripsMap = L.map('tripsMap', { zoomControl: false, layers: [googleRoadsLayer] }).setView([5.7414, 0.0382], 13);
 
+    function syncTripsZoomClass() {
+        const el = document.getElementById('tripsMap');
+        if (el) el.classList.toggle('zoom-low', tripsMap.getZoom() <= 11);
+    }
+    syncTripsZoomClass();
+    tripsMap.on('zoomend', () => {
+        syncTripsZoomClass();
+        if (typeof pbHasTrack !== 'undefined' && pbHasTrack && pbRafId === null) {
+            renderTripProgress(pbProgress, false);
+        }
+    });
+
     const MAP_LAYERS = {
         google: { layer: googleRoadsLayer, label: 'Google Map', isSat: false },
         satellite: { layer: satelliteHybrid, label: 'Satellite', isSat: true },
@@ -1527,7 +1542,8 @@ body {
                 weight: 5,
                 opacity: 0.95,
                 lineCap: 'round',
-                lineJoin: 'round'
+                lineJoin: 'round',
+                smoothFactor: 0
             }).addTo(sub).bindTooltip(`${t.plate_number} • ${avgSpd} km/h`, { sticky: true });
         };
 
@@ -1554,9 +1570,9 @@ body {
                 const rot = Number(nodes[i].angle || 0);
                 const icon = L.divIcon({
                     className: 'pb-chevron-marker',
-                    html: `<svg width="11" height="11" viewBox="0 0 12 12" style="transform:translate(-50%,-50%) rotate(${rot}deg);filter:drop-shadow(0 1px 1px rgba(0,0,0,0.45));"><path d="M2 8.5 L6 3 L10 8.5" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-                    iconSize: [0, 0],
-                    iconAnchor: [0, 0]
+                    html: `<svg width="12" height="12" viewBox="0 0 12 12" style="display:block;transform:rotate(${rot}deg);filter:drop-shadow(0 1px 1px rgba(0,0,0,0.45));"><path d="M2 8.5 L6 3 L10 8.5" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+                    iconSize: [12, 12],
+                    iconAnchor: [6, 6]
                 });
                 L.marker([nodes[i].lat, nodes[i].lng], { icon, interactive: false }).addTo(sub);
                 nextDist = nodes[i].distM + chevronSpacing;
@@ -2137,8 +2153,8 @@ body {
                     <div class="pb-plate-badge" style="background:${badgeColor};">${escHtml(plate || 'Vehicle')}${plateRiderHtml}</div>
                 </div>
             </div>`,
-            iconSize: [0, 0],
-            iconAnchor: [0, 0]
+            iconSize: [34, 34],
+            iconAnchor: [17, 17]
         });
     }
 

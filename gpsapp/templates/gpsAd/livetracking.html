@@ -803,6 +803,14 @@
             transform: none !important;
             will-change: auto !important;
         }
+        #liveMap .live-car-circle,
+        #liveMap .pb-car-rot-wrap {
+            transition: transform 0.2s ease;
+        }
+        #liveMap.zoom-low .live-car-circle,
+        #liveMap.zoom-low .pb-car-rot-wrap {
+            transform: scale(0.78);
+        }
         .route-summary-pill.visible { display: inline-flex; }
 
         @media (max-width: 1360px) {
@@ -1146,6 +1154,10 @@
         const roadNameCache = {};
         const roadNameInFlight = {};
         const vehicleRoadNames = {};
+        const placeDetailsCache = {};
+        const placeDetailsInFlight = {};
+        const vehiclePlaceDetails = {};
+        const vehicleEndInfo = {};
         const snappedTrailCache = {};
 
         const googleRoadsLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
@@ -1187,8 +1199,20 @@
             else el.classList.remove('satellite-active');
         });
 
+        function syncLiveZoomClass() {
+            const el = document.getElementById('liveMap');
+            if (el) el.classList.toggle('zoom-low', map.getZoom() <= 11);
+        }
+        syncLiveZoomClass();
+        map.on('zoomend', () => {
+            syncLiveZoomClass();
+            if (typeof playbackTrack !== 'undefined' && playbackTrack && playbackTrack.nodes.length && playbackRafId === null && playbackMarker) {
+                renderPlaybackProgress(playbackProgress, false);
+            }
+        });
+
         const markers = {};
-        let trailLayer = L.polyline([], { color: '#2F6BF2', weight: 4, opacity: 0.9 }).addTo(map);
+        let trailLayer = L.polyline([], { color: '#2F6BF2', weight: 4, opacity: 0.9, smoothFactor: 0 }).addTo(map);
         let startEndLayer = L.layerGroup().addTo(map);
         let playbackPoints = [];
         let playbackTrack = null;
@@ -1254,6 +1278,36 @@
                 .catch(() => ({ pos: [lat, lng], roadName: '' }))
                 .finally(() => { delete roadSnapInFlight[key]; });
             return roadSnapInFlight[key];
+        }
+
+        async function resolvePlaceDetails(lat, lng, fallbackRoad = '') {
+            if (lat === null || lat === undefined || lng === null || lng === undefined) {
+                return { street: fallbackRoad || '', place: '', full: fallbackRoad || '' };
+            }
+            const key = `${Number(lat).toFixed(4)},${Number(lng).toFixed(4)}`;
+            if (placeDetailsCache[key]) return placeDetailsCache[key];
+            if (placeDetailsInFlight[key]) return placeDetailsInFlight[key];
+            placeDetailsInFlight[key] = fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18`)
+                .then(res => res.ok ? res.json() : null)
+                .then(data => {
+                    const a = (data && data.address) || {};
+                    const street = a.road || a.pedestrian || a.residential || a.footway || fallbackRoad || '';
+                    const landmark = data && data.name && data.name !== street ? data.name : (a.amenity || a.building || '');
+                    const areaParts = [
+                        landmark,
+                        a.suburb || a.neighbourhood || '',
+                        a.town || a.city || a.village || a.county || ''
+                    ].filter(p => p && p !== street);
+                    const uniquePlaces = areaParts.filter((val, idx, arr) => arr.indexOf(val) === idx);
+                    const place = uniquePlaces.join(', ');
+                    const full = [street, place].filter(Boolean).join(', ');
+                    const result = { street, place, full };
+                    placeDetailsCache[key] = result;
+                    return result;
+                })
+                .catch(() => ({ street: fallbackRoad || '', place: '', full: fallbackRoad || '' }))
+                .finally(() => { delete placeDetailsInFlight[key]; });
+            return placeDetailsInFlight[key];
         }
 
         async function resolveRoadName(lat, lng, osrmRoadName) {
@@ -1387,21 +1441,21 @@
                 : 'display:none; font-size:10.5px; font-weight:500; opacity:0.94; text-align:center; margin-top:1px;';
             return L.divIcon({
                 className: 'custom-vehicle-marker',
-                html: `<div class="live-marker-wrap" style="position:relative; width:0; height:0; opacity:${opacity};">
-                    ${v.is_online ? `<span style="position:absolute; left:-20px; top:-20px; width:40px; height:40px; border-radius:50%; background:${carColor}; opacity:0.35; animation:t25Pulse 1.8s infinite; pointer-events:none;"></span>` : ''}
-                    <span class="live-car-circle" style="position:absolute; left:0; top:0; transform:translate(-50%, -50%); width:34px; height:34px; border-radius:50%; background:radial-gradient(circle at 35% 30%, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0) 55%), ${carColor}; border:${selectedBorder}; box-shadow:inset 0 2px 3px rgba(255,255,255,0.48), inset 0 -2px 4px rgba(0,0,0,0.22), 0 3px 9px rgba(0,0,0,0.34); display:flex; align-items:center; justify-content:center;">
+                html: `<div class="live-marker-wrap" style="position:relative; width:34px; height:34px; opacity:${opacity};">
+                    ${v.is_online ? `<span style="position:absolute; left:-3px; top:-3px; width:40px; height:40px; border-radius:50%; background:${carColor}; opacity:0.35; animation:t25Pulse 1.8s infinite; pointer-events:none;"></span>` : ''}
+                    <span class="live-car-circle" style="position:absolute; inset:0; width:34px; height:34px; border-radius:50%; background:radial-gradient(circle at 35% 30%, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0) 55%), ${carColor}; border:${selectedBorder}; box-shadow:inset 0 2px 3px rgba(255,255,255,0.48), inset 0 -2px 4px rgba(0,0,0,0.22), 0 3px 9px rgba(0,0,0,0.34); display:flex; align-items:center; justify-content:center;">
                         <svg class="live-car-rot" width="18" height="18" viewBox="0 0 24 24" style="transform:rotate(${deg}deg); filter:drop-shadow(0 1px 1.5px rgba(0,0,0,0.28));">
                             <path d="M12 2.5 L4.5 20.5 L12 16.2 Z" fill="#FFFFFF"/>
                             <path d="M12 2.5 L19.5 20.5 L12 16.2 Z" fill="#CBD5E1"/>
                         </svg>
                     </span>
-                    <div class="live-car-plate" style="position:absolute; left:0; top:22px; transform:translateX(-50%); background:${carColor}; color:#ffffff; padding:3px 10px; border-radius:6px; font-size:12px; font-weight:600; white-space:nowrap; border:${plateBorder}; box-shadow:0 2px 8px rgba(0,0,0,0.22); text-align:center;">
+                    <div class="live-car-plate" style="position:absolute; left:50%; top:calc(100% + 5px); transform:translateX(-50%); background:${carColor}; color:#ffffff; padding:3px 10px; border-radius:6px; font-size:12px; font-weight:600; white-space:nowrap; border:${plateBorder}; box-shadow:0 2px 8px rgba(0,0,0,0.22); text-align:center;">
                         <div class="live-car-plate-num">${escHtml(v.plate_number)}</div>
                         <div class="live-car-rider" style="${riderStyle}">${riderClean ? `<i class="fa-solid fa-user" style="font-size:9px;margin-right:3px;"></i>${escHtml(riderClean)}` : ''}</div>
                     </div>
                 </div>`,
-                iconSize: [0, 0],
-                iconAnchor: [0, 0]
+                iconSize: [34, 34],
+                iconAnchor: [17, 17]
             });
         }
 
@@ -1479,8 +1533,23 @@
                     <div style="grid-column:1 / -1;"><strong>Distance:</strong> ${v.distance_km ?? 0} km</div>
                 </div>
                 <div style="margin-bottom:3px;"><strong>Tracker ID:</strong> <code>${escHtml(v.imei || '--')}</code></div>
-                ${vehicleRoadNames[v.id] ? `<div style="margin-bottom:3px; color:#0f172a;"><strong>Road:</strong> ${escHtml(vehicleRoadNames[v.id])}</div>` : ''}
-                <div style="margin-bottom:5px; color:#334155;"><strong>Location:</strong> ${escHtml(v.location_name || '--')}</div>
+                ${(() => {
+                    const details = vehiclePlaceDetails[v.id] || {};
+                    const endInfo = vehicleEndInfo[v.id] || {};
+                    const streetText = details.street || vehicleRoadNames[v.id] || '--';
+                    const placeText = details.place || '--';
+                    const coordsText = endInfo.coords || v.location_name || '--';
+                    const endTimeText = endInfo.timestamp ? new Date(endInfo.timestamp).toLocaleString() : '';
+                    return `<div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:6px 8px; margin:5px 0;">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:3px;">
+                            <span style="color:#EF4444; font-weight:700;">● End</span>
+                            ${endTimeText ? `<span style="font-size:10px; color:#64748b;">${escHtml(endTimeText)}</span>` : ''}
+                        </div>
+                        <div style="color:#0f172a;"><strong>Street:</strong> ${escHtml(streetText)}</div>
+                        <div style="color:#0f172a;"><strong>Location (Place):</strong> ${escHtml(placeText)}</div>
+                        <div style="color:#475569; font-size:11px;"><strong>Coords:</strong> ${escHtml(coordsText)}</div>
+                    </div>`;
+                })()}
                 <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; color:#64748b; border-top:1px solid #e2e8f0; padding-top:5px;">
                     <span>Updated ${escHtml(v.last_seen_ago || '--')}</span>
                     ${gmapsUrl}
@@ -1631,14 +1700,41 @@
                             .addTo(startEndLayer)
                             .bindPopup(stopPopup);
                     });
-                    L.marker([last.latitude, last.longitude], { icon: makePinIcon('E', '#EF4444') })
-                        .addTo(startEndLayer)
-                        .bindPopup(`<strong>End Point</strong><br>${new Date(last.timestamp).toLocaleString()}<br>${last.latitude.toFixed(5)}, ${last.longitude.toFixed(5)}`);
+                    const endCoords = `${last.latitude.toFixed(5)}, ${last.longitude.toFixed(5)}`;
+                    vehicleEndInfo[vehicleId] = {
+                        lat: last.latitude,
+                        lng: last.longitude,
+                        timestamp: last.timestamp,
+                        coords: endCoords
+                    };
 
-                    document.getElementById('routeStartLabel').textContent = `${first.latitude.toFixed(4)}, ${first.longitude.toFixed(4)}`;
-                    document.getElementById('routeEndLabel').textContent = `${last.latitude.toFixed(4)}, ${last.longitude.toFixed(4)}`;
+                    const startCoordsShort = `${first.latitude.toFixed(4)}, ${first.longitude.toFixed(4)}`;
+                    const endCoordsShort = `${last.latitude.toFixed(4)}, ${last.longitude.toFixed(4)}`;
+                    document.getElementById('routeStartLabel').textContent = startCoordsShort;
+                    document.getElementById('routeEndLabel').textContent = (vehiclePlaceDetails[vehicleId] && vehiclePlaceDetails[vehicleId].full) || endCoordsShort;
                     document.getElementById('routeDistLabel').textContent = `${data.distance_km ?? 0} km`;
                     pill.classList.add('visible');
+
+                    resolvePlaceDetails(first.latitude, first.longitude).then(startDetails => {
+                        if (selectedVehicleId === vehicleId && startDetails && startDetails.full) {
+                            document.getElementById('routeStartLabel').textContent = startDetails.full;
+                        }
+                    });
+                    resolvePlaceDetails(last.latitude, last.longitude, vehicleRoadNames[vehicleId] || '').then(endDetails => {
+                        if (endDetails) {
+                            vehiclePlaceDetails[vehicleId] = endDetails;
+                            if (endDetails.full) vehicleRoadNames[vehicleId] = endDetails.full;
+                            if (selectedVehicleId === vehicleId) {
+                                document.getElementById('routeEndLabel').textContent = endDetails.full || endCoordsShort;
+                            }
+                            const veh = latestVehicles.find(item => item.id === vehicleId);
+                            if (veh) {
+                                if (markers[vehicleId]) markers[vehicleId].setPopupContent(makeVehiclePopupHtml(veh));
+                                if (vehicleId === selectedVehicleId) updateInspector(veh);
+                                renderSidebar();
+                            }
+                        }
+                    });
                 } else {
                     pill.classList.remove('visible');
                 }
@@ -1860,23 +1956,28 @@
                     markers[v.id] = m;
                 }
 
-                // Resolve human-readable street name asynchronously if OSRM didn't return one
-                const prevRoad = vehicleRoadNames[v.id] || '';
+                // Resolve street & place name asynchronously (cached per area)
+                const prevDetails = vehiclePlaceDetails[v.id];
                 const nameKey = `${pos[0].toFixed(4)},${pos[1].toFixed(4)}`;
-                if (!snapRes.roadName && roadNameCache[nameKey] === undefined) {
-                    resolveRoadName(pos[0], pos[1], snapRes.roadName).then(resolved => {
-                        if (resolved && resolved !== prevRoad) {
-                            vehicleRoadNames[v.id] = resolved;
+                if (placeDetailsCache[nameKey]) {
+                    const cached = placeDetailsCache[nameKey];
+                    if (!prevDetails || prevDetails.full !== cached.full) {
+                        vehiclePlaceDetails[v.id] = cached;
+                        if (cached.full) vehicleRoadNames[v.id] = cached.full;
+                        if (markers[v.id]) markers[v.id].setPopupContent(makeVehiclePopupHtml(v));
+                        if (v.id === selectedVehicleId) updateInspector(v);
+                        renderSidebar();
+                    }
+                } else {
+                    resolvePlaceDetails(pos[0], pos[1], snapRes.roadName).then(details => {
+                        if (details && (!vehiclePlaceDetails[v.id] || vehiclePlaceDetails[v.id].full !== details.full)) {
+                            vehiclePlaceDetails[v.id] = details;
+                            if (details.full) vehicleRoadNames[v.id] = details.full;
                             if (markers[v.id]) markers[v.id].setPopupContent(makeVehiclePopupHtml(v));
                             if (v.id === selectedVehicleId) updateInspector(v);
                             renderSidebar();
                         }
                     });
-                } else if (!snapRes.roadName && roadNameCache[nameKey] && roadNameCache[nameKey] !== prevRoad) {
-                    vehicleRoadNames[v.id] = roadNameCache[nameKey];
-                    if (markers[v.id]) markers[v.id].setPopupContent(makeVehiclePopupHtml(v));
-                    if (v.id === selectedVehicleId) updateInspector(v);
-                    renderSidebar();
                 }
             });
         }
@@ -2262,20 +2363,20 @@
                 : '';
             return L.divIcon({
                 className: 'car-playback-marker',
-                html: `<div style="position:relative;width:0;height:0;">
-                    <div class="pb-car-rot-wrap" style="position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0) 55%), #00D8EB;border:1.5px solid rgba(0,0,0,0.16);display:flex;align-items:center;justify-content:center;box-shadow:inset 0 2px 3px rgba(255,255,255,0.48), inset 0 -2px 4px rgba(0,0,0,0.22), 0 3px 9px rgba(0,0,0,0.34);">
+                html: `<div style="position:relative;width:34px;height:34px;">
+                    <div class="pb-car-rot-wrap" style="position:absolute;inset:0;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0) 55%), #00D8EB;border:1.5px solid rgba(0,0,0,0.16);display:flex;align-items:center;justify-content:center;box-shadow:inset 0 2px 3px rgba(255,255,255,0.48), inset 0 -2px 4px rgba(0,0,0,0.22), 0 3px 9px rgba(0,0,0,0.34);">
                         <svg class="pb-car-rot" width="18" height="18" viewBox="0 0 24 24" style="transform:rotate(${deg}deg); filter:drop-shadow(0 1px 1.5px rgba(0,0,0,0.28));">
                             <path d="M12 2.5 L4.5 20.5 L12 16.2 Z" fill="#FFFFFF"/>
                             <path d="M12 2.5 L19.5 20.5 L12 16.2 Z" fill="#CBD5E1"/>
                         </svg>
                     </div>
-                    <div style="position:absolute;left:0;top:22px;transform:translateX(-50%);background:#00D8EB;color:#ffffff;padding:3px 10px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.22);text-align:center;">
+                    <div style="position:absolute;left:50%;top:calc(100% + 5px);transform:translateX(-50%);background:#00D8EB;color:#ffffff;padding:3px 10px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.22);text-align:center;">
                         <div class="pb-car-label">${Math.round(speed || 0)} km/h</div>
                         ${riderHtml}
                     </div>
                 </div>`,
-                iconSize: [0, 0],
-                iconAnchor: [0, 0]
+                iconSize: [34, 34],
+                iconAnchor: [17, 17]
             });
         }
         function renderPlaybackProgress(progress01, isJump = false, dtSec = 0.016) {
