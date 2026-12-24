@@ -522,22 +522,23 @@ body {
 
 /* --- Live Telemetry Callout Card & Car Arrow Marker --- */
 .pb-marker-wrap {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    transform: translate(-50%, -100%);
+    position: relative;
+    width: 0;
+    height: 0;
     pointer-events: auto;
 }
 
 .pb-live-card {
+    position: absolute;
+    left: 0;
+    bottom: 27px;
+    transform: translateX(-50%);
     background: #ffffff;
     color: #1f2937;
     border-radius: 10px;
     padding: 10px 13px;
     min-width: 248px;
     box-shadow: 0 8px 24px rgba(15, 23, 42, 0.26);
-    margin-bottom: 10px;
-    position: relative;
     font-size: 12px;
     line-height: 1.35;
     border: 1px solid rgba(15, 23, 42, 0.08);
@@ -659,13 +660,16 @@ body {
 }
 
 .pb-car-anchor {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    transform: translateY(15px);
+    position: relative;
+    width: 0;
+    height: 0;
 }
 
 .pb-car-arrow-circle {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform: translate(-50%, -50%);
     width: 34px;
     height: 34px;
     border-radius: 50%;
@@ -677,7 +681,10 @@ body {
 }
 
 .pb-plate-badge {
-    margin-top: 6px;
+    position: absolute;
+    left: 0;
+    top: 22px;
+    transform: translateX(-50%);
     padding: 3px 10px;
     border-radius: 6px;
     color: #ffffff;
@@ -686,6 +693,7 @@ body {
     white-space: nowrap;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
     letter-spacing: 0.01em;
+    text-align: center;
 }
 
 .pb-chevron-marker {

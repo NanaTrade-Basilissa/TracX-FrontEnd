@@ -1387,17 +1387,15 @@
                 : 'display:none; font-size:10.5px; font-weight:500; opacity:0.94; text-align:center; margin-top:1px;';
             return L.divIcon({
                 className: 'custom-vehicle-marker',
-                html: `<div class="live-marker-wrap" style="display:flex; flex-direction:column; align-items:center; transform:translate(-50%, -50%); opacity:${opacity};">
-                    <div style="position:relative; width:40px; height:40px; display:flex; align-items:center; justify-content:center;">
-                        ${v.is_online ? `<span style="position:absolute; inset:0; border-radius:50%; background:${carColor}; opacity:0.35; animation:t25Pulse 1.8s infinite;"></span>` : ''}
-                        <span class="live-car-circle" style="width:34px; height:34px; border-radius:50%; background:radial-gradient(circle at 35% 30%, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0) 55%), ${carColor}; border:${selectedBorder}; box-shadow:inset 0 2px 3px rgba(255,255,255,0.48), inset 0 -2px 4px rgba(0,0,0,0.22), 0 3px 9px rgba(0,0,0,0.34); display:flex; align-items:center; justify-content:center;">
-                            <svg class="live-car-rot" width="18" height="18" viewBox="0 0 24 24" style="transform:rotate(${deg}deg); filter:drop-shadow(0 1px 1.5px rgba(0,0,0,0.28));">
-                                <path d="M12 2.5 L4.5 20.5 L12 16.2 Z" fill="#FFFFFF"/>
-                                <path d="M12 2.5 L19.5 20.5 L12 16.2 Z" fill="#CBD5E1"/>
-                            </svg>
-                        </span>
-                    </div>
-                    <div class="live-car-plate" style="background:${carColor}; color:#ffffff; padding:3px 10px; border-radius:6px; font-size:12px; font-weight:600; white-space:nowrap; border:${plateBorder}; margin-top:6px; box-shadow:0 2px 8px rgba(0,0,0,0.22); text-align:center;">
+                html: `<div class="live-marker-wrap" style="position:relative; width:0; height:0; opacity:${opacity};">
+                    ${v.is_online ? `<span style="position:absolute; left:-20px; top:-20px; width:40px; height:40px; border-radius:50%; background:${carColor}; opacity:0.35; animation:t25Pulse 1.8s infinite; pointer-events:none;"></span>` : ''}
+                    <span class="live-car-circle" style="position:absolute; left:0; top:0; transform:translate(-50%, -50%); width:34px; height:34px; border-radius:50%; background:radial-gradient(circle at 35% 30%, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0) 55%), ${carColor}; border:${selectedBorder}; box-shadow:inset 0 2px 3px rgba(255,255,255,0.48), inset 0 -2px 4px rgba(0,0,0,0.22), 0 3px 9px rgba(0,0,0,0.34); display:flex; align-items:center; justify-content:center;">
+                        <svg class="live-car-rot" width="18" height="18" viewBox="0 0 24 24" style="transform:rotate(${deg}deg); filter:drop-shadow(0 1px 1.5px rgba(0,0,0,0.28));">
+                            <path d="M12 2.5 L4.5 20.5 L12 16.2 Z" fill="#FFFFFF"/>
+                            <path d="M12 2.5 L19.5 20.5 L12 16.2 Z" fill="#CBD5E1"/>
+                        </svg>
+                    </span>
+                    <div class="live-car-plate" style="position:absolute; left:0; top:22px; transform:translateX(-50%); background:${carColor}; color:#ffffff; padding:3px 10px; border-radius:6px; font-size:12px; font-weight:600; white-space:nowrap; border:${plateBorder}; box-shadow:0 2px 8px rgba(0,0,0,0.22); text-align:center;">
                         <div class="live-car-plate-num">${escHtml(v.plate_number)}</div>
                         <div class="live-car-rider" style="${riderStyle}">${riderClean ? `<i class="fa-solid fa-user" style="font-size:9px;margin-right:3px;"></i>${escHtml(riderClean)}` : ''}</div>
                     </div>
@@ -2264,14 +2262,14 @@
                 : '';
             return L.divIcon({
                 className: 'car-playback-marker',
-                html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);">
-                    <div class="pb-car-rot-wrap" style="width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0) 55%), #00D8EB;border:1.5px solid rgba(0,0,0,0.16);display:flex;align-items:center;justify-content:center;box-shadow:inset 0 2px 3px rgba(255,255,255,0.48), inset 0 -2px 4px rgba(0,0,0,0.22), 0 3px 9px rgba(0,0,0,0.34);">
+                html: `<div style="position:relative;width:0;height:0;">
+                    <div class="pb-car-rot-wrap" style="position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0) 55%), #00D8EB;border:1.5px solid rgba(0,0,0,0.16);display:flex;align-items:center;justify-content:center;box-shadow:inset 0 2px 3px rgba(255,255,255,0.48), inset 0 -2px 4px rgba(0,0,0,0.22), 0 3px 9px rgba(0,0,0,0.34);">
                         <svg class="pb-car-rot" width="18" height="18" viewBox="0 0 24 24" style="transform:rotate(${deg}deg); filter:drop-shadow(0 1px 1.5px rgba(0,0,0,0.28));">
                             <path d="M12 2.5 L4.5 20.5 L12 16.2 Z" fill="#FFFFFF"/>
                             <path d="M12 2.5 L19.5 20.5 L12 16.2 Z" fill="#CBD5E1"/>
                         </svg>
                     </div>
-                    <div style="background:#00D8EB;color:#ffffff;padding:3px 10px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap;margin-top:6px;box-shadow:0 2px 8px rgba(0,0,0,0.22);text-align:center;">
+                    <div style="position:absolute;left:0;top:22px;transform:translateX(-50%);background:#00D8EB;color:#ffffff;padding:3px 10px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.22);text-align:center;">
                         <div class="pb-car-label">${Math.round(speed || 0)} km/h</div>
                         ${riderHtml}
                     </div>
