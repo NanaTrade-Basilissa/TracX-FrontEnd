@@ -724,9 +724,9 @@
         .live-map-container.is-fullview {
             position: fixed !important;
             inset: 0 !important;
-            z-index: 2500 !important;
+            z-index: 9500 !important;
             width: 100vw !important;
-            height: 100vh !important;
+            height: 100dvh !important;
             border-radius: 0 !important;
             margin: 0 !important;
         }
@@ -795,6 +795,8 @@
             display: none;
             align-items: center;
             gap: 10px;
+            max-width: calc(100% - 120px);
+            flex-wrap: wrap;
         }
         #liveMapContainer.is-fullview,
         #liveMapContainer.is-fullview:hover {
@@ -826,6 +828,36 @@
         }
 
         @media (max-width: 960px) {
+            .header-title h1 {
+                font-size: 1.25rem;
+            }
+            .header-controls {
+                gap: 8px;
+            }
+            .header-controls .search-box {
+                flex: 1;
+                min-width: 0;
+            }
+            .header-controls .profile {
+                display: none;
+            }
+            .map-layers-row {
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
+                gap: 8px;
+                padding-bottom: 2px;
+            }
+            .map-layers-row::-webkit-scrollbar {
+                display: none;
+            }
+            .map-layers-row .layer-btn {
+                flex-shrink: 0;
+                padding: 7px 12px;
+                font-size: 0.78rem;
+                white-space: nowrap;
+            }
             .tracking-workspace {
                 grid-template-columns: 1fr;
                 grid-template-rows: auto;
@@ -834,14 +866,59 @@
             .tracking-workspace > .card {
                 height: auto;
             }
-            .tracking-workspace > .vehicle-sidebar {
-                max-height: 360px;
+            .tracking-workspace > .live-map-container:not(.is-fullview) {
+                order: -1;
+                height: auto !important;
+                min-height: 0 !important;
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
             }
-            .tracking-workspace > .live-map-container {
-                height: 340px;
+            #liveMapContainer:not(.is-fullview) #liveMap {
+                height: 390px !important;
+                min-height: 390px !important;
+                width: 100%;
+            }
+            .tracking-workspace > .vehicle-sidebar {
+                max-height: 300px;
             }
             .tracking-workspace > .vehicle-inspector {
                 max-height: none;
+            }
+            .map-controls-left {
+                top: 10px;
+                left: 10px;
+            }
+            .map-controls-left button {
+                width: 30px;
+                height: 30px;
+            }
+            .route-summary-pill {
+                top: 10px;
+                left: 48px;
+                right: 54px;
+                max-width: none;
+                font-size: 10.5px;
+                padding: 5px 8px;
+                gap: 6px;
+            }
+            .playback-bar {
+                position: relative;
+                min-width: 0;
+                left: auto;
+                right: auto;
+                bottom: auto;
+                transform: none;
+                width: 100%;
+                max-width: 100%;
+                border-radius: 0;
+                flex-wrap: wrap;
+                gap: 8px;
+                padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+                flex-shrink: 0;
+            }
+            .playback-bar input[type="range"] {
+                min-width: 110px;
             }
         }
 
@@ -1989,6 +2066,7 @@
         function toggleFullView() {
             const container = document.getElementById('liveMapContainer');
             const isFull = container.classList.toggle('is-fullview');
+            document.body.classList.toggle('t25-map-fullview', isFull);
             const btn1 = document.getElementById('btnToggleFullView');
             const btn2 = document.getElementById('mapFullscreenBtn');
             btn1.innerHTML = isFull
@@ -1997,7 +2075,7 @@
             btn2.innerHTML = isFull
                 ? '<i class="fa-solid fa-compress"></i>'
                 : '<i class="fa-solid fa-expand"></i>';
-            setTimeout(() => map.invalidateSize(), 150);
+            setTimeout(() => map.invalidateSize(), 180);
         }
         document.getElementById('btnToggleFullView').addEventListener('click', toggleFullView);
         document.getElementById('mapFullscreenBtn').addEventListener('click', toggleFullView);

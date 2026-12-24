@@ -248,11 +248,34 @@
             min-width: 0 !important;
         }
 
-        .live-map-container,
-        #liveMap,
+        body.t25-map-fullview .mobile-topbar,
+        body.t25-map-fullview .mobile-bottom-nav {
+            display: none !important;
+        }
+
         #dashMap {
             min-height: 300px !important;
             height: 300px !important;
+        }
+
+        .live-map-container.is-fullview {
+            position: fixed !important;
+            inset: 0 !important;
+            width: 100vw !important;
+            height: 100dvh !important;
+            min-height: 100dvh !important;
+            z-index: 9500 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            border-radius: 0 !important;
+            margin: 0 !important;
+        }
+
+        .live-map-container.is-fullview #liveMap,
+        .live-map-container.is-fullview #tripsMap {
+            flex: 1 1 0% !important;
+            height: auto !important;
+            min-height: 0 !important;
         }
 
         .responsive-table {

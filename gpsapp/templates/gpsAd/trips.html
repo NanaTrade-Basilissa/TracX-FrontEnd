@@ -234,9 +234,9 @@ body {
 #tripsMapContainer.is-fullview:hover {
     position: fixed !important;
     inset: 0 !important;
-    z-index: 2500 !important;
+    z-index: 9500 !important;
     width: 100vw !important;
-    height: 100vh !important;
+    height: 100dvh !important;
     border-radius: 0 !important;
     margin: 0 !important;
     transform: none !important;
@@ -953,30 +953,125 @@ body {
     color: var(--text-primary);
 }
 
+.replay-mobile-layers-btn {
+    display: none;
+}
+
 @media (max-width: 960px) {
-    .live-map-container {
-        height: 460px;
+    #tripsMapContainer:not(.is-fullview) {
+        height: auto !important;
+        min-height: 0 !important;
+        display: flex;
+        flex-direction: column;
+        overflow: visible;
+    }
+    #tripsMapContainer:not(.is-fullview) #tripsMap {
+        height: 390px !important;
+        min-height: 390px !important;
+        width: 100%;
+        border-radius: 8px 8px 0 0;
+        overflow: hidden;
     }
     #tripsMapContainer .replay-speed-legend {
-        width: 190px;
+        top: 10px;
+        left: 10px;
+        width: 176px;
         padding: 6px 8px 5px;
     }
+    #tripsMapContainer .replay-map-btn {
+        padding: 6px 10px;
+        font-size: 12px;
+    }
+    #tripsMapContainer .replay-mobile-layers-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        position: absolute;
+        top: 72px;
+        left: 10px;
+        z-index: 665;
+        background: #ffffff !important;
+        color: #1f2937 !important;
+        border: 1px solid rgba(15, 23, 42, 0.14) !important;
+        border-radius: 8px;
+        padding: 6px 11px;
+        font-size: 12px;
+        font-weight: 600;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+        cursor: pointer;
+    }
     #tripsMapContainer .replay-toggle-stack {
-        top: 76px;
-        gap: 5px;
+        display: none;
+        top: 108px;
+        left: 10px;
+        z-index: 675;
+        gap: 6px;
+    }
+    #tripsMapContainer .replay-toggle-stack.mobile-open {
+        display: flex;
     }
     #tripsMapContainer .replay-pill {
         font-size: 11px;
-        min-width: 132px;
-        padding: 3px 10px 3px 4px;
+        min-width: 138px;
+        padding: 4px 10px 4px 4px;
     }
     #tripsMapContainer .playback-bar {
-        width: calc(100% - 108px);
-        padding: 10px 12px 8px;
-        bottom: 12px;
+        position: relative;
+        bottom: auto;
+        left: auto;
+        right: auto;
+        transform: none;
+        width: 100%;
+        max-width: 100%;
+        padding: 11px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+        border-radius: 0 0 8px 8px;
+        z-index: 670;
+        flex-shrink: 0;
+        backdrop-filter: none;
+        background: #1f242d;
+    }
+    #tripsMapContainer.is-fullview .playback-bar {
+        border-radius: 0;
+    }
+    #tripsMapContainer .replay-zoom-stack {
+        bottom: 92px;
+        left: 10px;
+    }
+    #tripsMapContainer #mapFullscreenBtn {
+        bottom: 92px;
+        right: 10px;
+    }
+    #tripsMapContainer .replay-filter-popover {
+        right: 0;
+        max-width: calc(100vw - 44px);
+        bottom: calc(100% + 10px);
     }
     #tripsMapContainer .pb-center {
         gap: 14px;
+    }
+}
+
+@media (max-width: 640px) {
+    .pb-live-card {
+        min-width: 196px;
+        max-width: 230px;
+        padding: 8px 10px;
+        font-size: 11px;
+    }
+    .pb-card-grid {
+        gap: 4px 10px;
+        font-size: 11px;
+    }
+    #tripFilterForm {
+        width: 100%;
+    }
+    #tripFilterForm .trip-filter-label {
+        flex: 1 1 140px;
+        justify-content: space-between;
+    }
+    #tripFilterForm .trip-filter-input {
+        flex: 1;
+        min-width: 0;
     }
 }
 
@@ -1140,8 +1235,11 @@ body {
             </div>
         </div>
 
+        <!-- Mobile Layers Toggle Button -->
+        <button type="button" class="replay-mobile-layers-btn" id="mobileReplayLayersBtn"><i class="fa-solid fa-sliders"></i> Layers</button>
+
         <!-- Left Colored Layer Toggle Pills -->
-        <div class="replay-toggle-stack">
+        <div class="replay-toggle-stack" id="replayToggleStack">
             <label class="replay-pill pill-track"><input type="checkbox" id="toggleTrackLine" checked><span class="pill-switch"></span><span>Track line</span></label>
             <label class="replay-pill pill-start"><input type="checkbox" id="toggleStartLoc" checked><span class="pill-switch"></span><span>Start location</span></label>
             <label class="replay-pill pill-end"><input type="checkbox" id="toggleEndLoc" checked><span class="pill-switch"></span><span>End location</span></label>
@@ -2628,11 +2726,25 @@ body {
         const open = filterPopover.classList.toggle('open');
         filterBtn.classList.toggle('active', open);
     });
+    const mobileLayersBtn = document.getElementById('mobileReplayLayersBtn');
+    const replayToggleStack = document.getElementById('replayToggleStack');
+    if (mobileLayersBtn && replayToggleStack) {
+        mobileLayersBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            replayToggleStack.classList.toggle('mobile-open');
+            filterPopover.classList.remove('open');
+            filterBtn.classList.remove('active');
+            mapStyleMenu.classList.remove('open');
+        });
+        replayToggleStack.addEventListener('click', (e) => e.stopPropagation());
+    }
+
     filterPopover.addEventListener('click', (e) => e.stopPropagation());
     document.addEventListener('click', () => {
         filterPopover.classList.remove('open');
         filterBtn.classList.remove('active');
         mapStyleMenu.classList.remove('open');
+        if (replayToggleStack) replayToggleStack.classList.remove('mobile-open');
     });
 
     document.getElementById('toggleInfoCardChk').addEventListener('change', () => {
@@ -2693,12 +2805,13 @@ body {
     function toggleTripFullView() {
         const container = document.getElementById('tripsMapContainer');
         const isFull = container.classList.toggle('is-fullview');
+        document.body.classList.toggle('t25-map-fullview', isFull);
         const btn = document.getElementById('mapFullscreenBtn');
         btn.innerHTML = isFull
             ? '<i class="fa-solid fa-compress"></i>'
             : '<i class="fa-solid fa-expand"></i>';
         btn.title = isFull ? 'Exit Full View (Esc)' : 'Open Map in Full View';
-        setTimeout(() => tripsMap.invalidateSize(), 150);
+        setTimeout(() => tripsMap.invalidateSize(), 180);
     }
     document.getElementById('mapFullscreenBtn').addEventListener('click', toggleTripFullView);
     document.addEventListener('keydown', (e) => {
