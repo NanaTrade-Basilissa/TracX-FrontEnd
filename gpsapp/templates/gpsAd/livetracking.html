@@ -916,7 +916,7 @@
                         </li>
                     </ul>
                     <div class="pagination">
-                        <span id="paginationInfo">0 vehicles • Polling every 4s</span>
+                        <span id="paginationInfo">0 vehicles • Polling every 3s</span>
                         <div class="page-arrows">
                             <span id="lastSyncBadge" style="font-size: 11px; color: var(--text-secondary);">--:--:--</span>
                         </div>
@@ -943,10 +943,10 @@
                     <div class="playback-bar" id="playbackBar">
                         <button type="button" id="pbPlayBtn" title="Play / Pause"><i class="fa-solid fa-play"></i></button>
                         <button type="button" id="pbResetBtn" class="pb-secondary" title="Reset"><i class="fa-solid fa-rotate-left"></i></button>
-                        <input type="range" id="pbSlider" min="0" max="0" value="0">
+                        <input type="range" id="pbSlider" min="0" max="1000" value="0">
                         <select id="pbSpeed">
-                            <option value="600">1x</option>
-                            <option value="300" selected>2x</option>
+                            <option value="600" selected>1x</option>
+                            <option value="300">2x</option>
                             <option value="120">5x</option>
                             <option value="50">10x</option>
                         </select>
@@ -1054,10 +1054,11 @@
 
     <script>
     (function () {
-        const POLL_INTERVAL_MS = 4000;
+        const POLL_INTERVAL_MS = 3000;
+        const vehicleHeadingState = {};
         const VEHICLE_COLORS = [
-            '#2F6BF2', '#10B981', '#F59E0B', '#A855F7',
-            '#EC4899', '#06B6D4', '#F97316', '#84CC16',
+            '#00D8EB', '#10B981', '#F59E0B', '#A855F7',
+            '#EC4899', '#2F6BF2', '#F97316', '#84CC16',
             '#EF4444', '#14B8A6', '#6366F1', '#EAB308'
         ];
         let followSelected = true;
@@ -1113,9 +1114,15 @@
         let trailLayer = L.polyline([], { color: '#2F6BF2', weight: 4, opacity: 0.9 }).addTo(map);
         let startEndLayer = L.layerGroup().addTo(map);
         let playbackPoints = [];
+        let playbackTrack = null;
         let playbackMarker = null;
-        let playbackIndex = 0;
-        let playbackTimer = null;
+        let playbackProgress = 0;
+        let playbackSmoothedAngle = undefined;
+        let playbackRafId = null;
+        let playbackLastFrameMs = 0;
+        let playbackBaseDurationSec = 25;
+        let playbackVehicleId = null;
+        let playbackDistanceKm = 0;
         let selectedVehicleId = null;
         let currentFilter = 'all';
         let latestVehicles = [];
@@ -1293,26 +1300,55 @@
 
         function makeVehicleIcon(v) {
             const carColor = getVehicleColor(v);
-            const statusDotColor = v.is_online ? '#20C997' : '#EF4444';
-            const selectedBorder = v.id === selectedVehicleId ? '2px solid #FFFFFF' : `1.5px solid ${carColor}`;
+            const selectedBorder = v.id === selectedVehicleId ? '2px solid #FFFFFF' : '1.5px solid rgba(0, 0, 0, 0.16)';
+            const plateBorder = v.id === selectedVehicleId ? '2px solid #FFFFFF' : 'none';
             const opacity = v.is_online ? '1' : '0.78';
+            const deg = vehicleHeadingState[v.id] !== undefined ? vehicleHeadingState[v.id] : Number(v.angle || 0);
             return L.divIcon({
                 className: 'custom-vehicle-marker',
-                html: `<div style="position:relative; display:flex; flex-direction:column; align-items:center; transform:translate(-50%, -50%); opacity:${opacity};">
-                    <div style="background:rgba(15,23,42,0.94); color:#fff; padding:4px 9px; border-radius:999px; font-size:11px; font-weight:700; white-space:nowrap; border:${selectedBorder}; margin-bottom:5px; box-shadow:0 2px 8px rgba(0,0,0,0.45); display:flex; align-items:center; gap:5px;">
-                        <span style="width:7px; height:7px; border-radius:50%; background:${statusDotColor}; flex-shrink:0;"></span>
-                        <span>${escHtml(v.plate_number)} &bull; ${Math.round(v.speed)} km/h</span>
-                    </div>
-                    <div style="position:relative; width:34px; height:34px; display:flex; align-items:center; justify-content:center;">
-                        ${v.is_online ? `<span style="position:absolute; inset:0; border-radius:50%; background:${carColor}; opacity:0.45; animation:t25Pulse 1.8s infinite;"></span>` : ''}
-                        <span style="width:28px; height:28px; border-radius:50%; background:${carColor}; border:2px solid #fff; box-shadow:0 2px 8px rgba(0,0,0,0.6); display:flex; align-items:center; justify-content:center; transform:rotate(${Number(v.angle || 0)}deg); transition:transform 0.4s ease;">
-                            <i class="fa-solid fa-car" style="font-size:12px; color:#fff;"></i>
+                html: `<div class="live-marker-wrap" style="display:flex; flex-direction:column; align-items:center; transform:translate(-50%, -50%); opacity:${opacity};">
+                    <div style="position:relative; width:40px; height:40px; display:flex; align-items:center; justify-content:center;">
+                        ${v.is_online ? `<span style="position:absolute; inset:0; border-radius:50%; background:${carColor}; opacity:0.35; animation:t25Pulse 1.8s infinite;"></span>` : ''}
+                        <span class="live-car-circle" style="width:34px; height:34px; border-radius:50%; background:radial-gradient(circle at 35% 30%, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0) 55%), ${carColor}; border:${selectedBorder}; box-shadow:inset 0 2px 3px rgba(255,255,255,0.48), inset 0 -2px 4px rgba(0,0,0,0.22), 0 3px 9px rgba(0,0,0,0.34); display:flex; align-items:center; justify-content:center;">
+                            <svg class="live-car-rot" width="18" height="18" viewBox="0 0 24 24" style="transform:rotate(${deg}deg); filter:drop-shadow(0 1px 1.5px rgba(0,0,0,0.28));">
+                                <path d="M12 2.5 L4.5 20.5 L12 16.2 Z" fill="#FFFFFF"/>
+                                <path d="M12 2.5 L19.5 20.5 L12 16.2 Z" fill="#CBD5E1"/>
+                            </svg>
                         </span>
+                    </div>
+                    <div class="live-car-plate" style="background:${carColor}; color:#ffffff; padding:3px 10px; border-radius:6px; font-size:12px; font-weight:600; white-space:nowrap; border:${plateBorder}; margin-top:6px; box-shadow:0 2px 8px rgba(0,0,0,0.22);">
+                        ${escHtml(v.plate_number)}
                     </div>
                 </div>`,
                 iconSize: [0, 0],
                 iconAnchor: [0, 0]
             });
+        }
+
+        function updateLiveMarkerDom(marker, v, headingDeg) {
+            if (!marker) return;
+            const el = marker.getElement();
+            if (!el) return;
+            const carColor = getVehicleColor(v);
+            const selectedBorder = v.id === selectedVehicleId ? '2px solid #FFFFFF' : '1.5px solid rgba(0, 0, 0, 0.16)';
+            const plateBorder = v.id === selectedVehicleId ? '2px solid #FFFFFF' : 'none';
+            const wrapEl = el.querySelector('.live-marker-wrap');
+            if (wrapEl) wrapEl.style.opacity = v.is_online ? '1' : '0.78';
+            const circleEl = el.querySelector('.live-car-circle');
+            if (circleEl) {
+                circleEl.style.background = `radial-gradient(circle at 35% 30%, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0) 55%), ${carColor}`;
+                circleEl.style.border = selectedBorder;
+            }
+            const rotEl = el.querySelector('.live-car-rot');
+            if (rotEl && headingDeg !== undefined) {
+                rotEl.style.transform = `rotate(${headingDeg}deg)`;
+            }
+            const plateEl = el.querySelector('.live-car-plate');
+            if (plateEl) {
+                plateEl.style.background = carColor;
+                plateEl.style.border = plateBorder;
+                plateEl.textContent = v.plate_number;
+            }
         }
 
         function makeVehiclePopupHtml(v) {
@@ -1514,10 +1550,47 @@
                 }
 
                 const slider = document.getElementById('pbSlider');
-                slider.max = Math.max(0, pts.length - 1);
-                slider.value = 0;
-                playbackIndex = 0;
-                document.getElementById('pbInfo').textContent = pts.length ? `1/${pts.length}` : '0/0';
+                slider.min = 0;
+                slider.max = 1000;
+                const vehicleChanged = vehicleId !== playbackVehicleId;
+                const isIdleAtStart = playbackRafId === null && playbackProgress === 0;
+                playbackVehicleId = vehicleId;
+                playbackDistanceKm = Number(data.distance_km || 0);
+                playbackBaseDurationSec = Math.min(180, Math.max(18, (playbackDistanceKm * 1000) / 120));
+                playbackPoints = pts;
+
+                let cachedSnapped = null;
+                if (snapToRoad && pts.length >= 2) {
+                    const cacheKey = `${vehicleId}:${pts.length}:${pts[pts.length - 1].timestamp}`;
+                    if (snappedTrailCache[cacheKey]) {
+                        cachedSnapped = snappedTrailCache[cacheKey];
+                    }
+                }
+                if (vehicleChanged || isIdleAtStart || !playbackTrack) {
+                    playbackTrack = buildSmoothTrack(pts, cachedSnapped);
+                }
+
+                if (snapToRoad && pts.length >= 2 && !cachedSnapped) {
+                    snapTrailToRoads(vehicleId, pts).then(snappedCoords => {
+                        if (selectedVehicleId === vehicleId && snappedCoords && snappedCoords.length >= 2) {
+                            playbackTrack = buildSmoothTrack(pts, snappedCoords);
+                            if (playbackRafId === null && playbackMarker) {
+                                renderPlaybackProgress(playbackProgress, false);
+                            }
+                        }
+                    });
+                }
+
+                if (vehicleChanged || isIdleAtStart) {
+                    playbackProgress = 0;
+                    playbackSmoothedAngle = undefined;
+                    slider.value = 0;
+                    document.getElementById('pbInfo').textContent = pts.length ? '0%' : '0/0';
+                    if (playbackMarker && vehicleChanged) {
+                        map.removeLayer(playbackMarker);
+                        playbackMarker = null;
+                    }
+                }
             } catch (err) {
                 console.error('Failed to load trail:', err);
             }
@@ -1535,7 +1608,7 @@
             }
             Object.entries(markers).forEach(([id, marker]) => {
                 const item = latestVehicles.find(x => x.id === Number(id));
-                if (item) marker.setIcon(makeVehicleIcon(item));
+                if (item) updateLiveMarkerDom(marker, item, vehicleHeadingState[item.id]);
             });
         }
 
@@ -1577,7 +1650,7 @@
             });
         }
 
-        function animateMarkerAlongPath(id, marker, pathPoints, durationMs = 1000) {
+        function animateMarkerAlongPath(id, marker, pathPoints, durationMs = 2850, vehicle = null, followCam = false) {
             if (markerAnimations[id]) {
                 cancelAnimationFrame(markerAnimations[id]);
                 delete markerAnimations[id];
@@ -1597,7 +1670,10 @@
                 return;
             }
             const startTime = performance.now();
+            let lastTime = startTime;
             function step(now) {
+                const dtSec = Math.min(0.1, Math.max(0, (now - lastTime) / 1000));
+                lastTime = now;
                 const t = Math.min(1, (now - startTime) / durationMs);
                 const targetDist = t * totalLen;
                 let idx = 1;
@@ -1609,7 +1685,27 @@
                 const segT = segEnd > segStart ? (targetDist - segStart) / (segEnd - segStart) : 1;
                 const p0 = pathPoints[idx - 1];
                 const p1 = pathPoints[idx];
-                marker.setLatLng([p0[0] + (p1[0] - p0[0]) * segT, p0[1] + (p1[1] - p0[1]) * segT]);
+                const curPos = [p0[0] + (p1[0] - p0[0]) * segT, p0[1] + (p1[1] - p0[1]) * segT];
+                marker.setLatLng(curPos);
+
+                if (haversineMeters(p0[0], p0[1], p1[0], p1[1]) >= 0.8) {
+                    const targetBearing = computeBearing(p0[0], p0[1], p1[0], p1[1]);
+                    if (vehicleHeadingState[id] === undefined) {
+                        vehicleHeadingState[id] = targetBearing;
+                    } else {
+                        vehicleHeadingState[id] = lerpAngle(vehicleHeadingState[id], targetBearing, Math.min(1, Math.max(0.08, dtSec * 10)));
+                    }
+                    const el = marker.getElement();
+                    const rotEl = el && el.querySelector('.live-car-rot');
+                    if (rotEl) rotEl.style.transform = `rotate(${vehicleHeadingState[id]}deg)`;
+                }
+
+                if (followCam && followSelected && id === selectedVehicleId && playbackRafId === null) {
+                    if (!map.getBounds().pad(-0.32).contains(curPos)) {
+                        map.panTo(curPos, { animate: true, duration: 0.55, easeLinearity: 0.5 });
+                    }
+                }
+
                 if (t < 1) {
                     markerAnimations[id] = requestAnimationFrame(step);
                 } else {
@@ -1619,13 +1715,14 @@
             markerAnimations[id] = requestAnimationFrame(step);
         }
 
-        function animateMarkerTo(id, marker, targetPos, durationMs = 1000) {
+        function animateMarkerTo(id, marker, targetPos, durationMs = 2850, vehicle = null, followCam = false) {
             const start = marker.getLatLng();
             if (start.lat === targetPos[0] && start.lng === targetPos[1]) return;
-            animateMarkerAlongPath(id, marker, [[start.lat, start.lng], targetPos], durationMs);
+            animateMarkerAlongPath(id, marker, [[start.lat, start.lng], targetPos], durationMs, vehicle, followCam);
         }
 
         function updateMapMarkers(vehicles) {
+            const glideMs = Math.max(800, POLL_INTERVAL_MS - 150);
             vehicles.forEach(async (v) => {
                 if (v.latitude === null || v.longitude === null) return;
                 const snapRes = snapToRoad
@@ -1640,15 +1737,25 @@
                 if (markers[v.id]) {
                     const start = markers[v.id].getLatLng();
                     const movedDist = haversineMeters(start.lat, start.lng, pos[0], pos[1]);
-                    markers[v.id].setIcon(makeVehicleIcon(v));
                     markers[v.id].setPopupContent(popupHtml);
-                    if (snapToRoad && movedDist > 15 && movedDist <= 3000) {
+                    if (movedDist <= 3 && v.angle !== undefined && v.angle !== null) {
+                        vehicleHeadingState[v.id] = vehicleHeadingState[v.id] === undefined
+                            ? Number(v.angle)
+                            : lerpAngle(vehicleHeadingState[v.id], Number(v.angle), 0.35);
+                    }
+                    updateLiveMarkerDom(markers[v.id], v, vehicleHeadingState[v.id]);
+                    if (snapToRoad && movedDist > 3 && movedDist <= 5000) {
                         const roadPath = await fetchRoadSegment([start.lat, start.lng], pos);
-                        animateMarkerAlongPath(v.id, markers[v.id], roadPath, 1000);
-                    } else {
-                        animateMarkerTo(v.id, markers[v.id], pos, 1000);
+                        animateMarkerAlongPath(v.id, markers[v.id], roadPath, glideMs, v, true);
+                    } else if (movedDist > 3) {
+                        animateMarkerTo(v.id, markers[v.id], pos, glideMs, v, true);
+                    } else if (followSelected && v.id === selectedVehicleId && playbackRafId === null) {
+                        if (!map.getBounds().pad(-0.32).contains(pos)) {
+                            map.panTo(pos, { animate: true, duration: 0.55 });
+                        }
                     }
                 } else {
+                    vehicleHeadingState[v.id] = Number(v.angle || 0);
                     const m = L.marker(pos, { icon: makeVehicleIcon(v) })
                         .addTo(map)
                         .bindPopup(popupHtml, { maxWidth: 300 });
@@ -1657,9 +1764,6 @@
                         m.openPopup();
                     });
                     markers[v.id] = m;
-                }
-                if (followSelected && v.id === selectedVehicleId && !playbackTimer) {
-                    map.panTo(pos, { animate: true, duration: 0.8 });
                 }
 
                 // Resolve human-readable street name asynchronously if OSRM didn't return one
@@ -1690,7 +1794,7 @@
             document.getElementById('fleetActiveCount').textContent = s.online;
             document.getElementById('fleetTotalCount').textContent = s.total;
             document.getElementById('fleetInactiveCount').textContent = s.offline;
-            document.getElementById('paginationInfo').textContent = `${s.total} vehicle(s) • Polling every 4s`;
+            document.getElementById('paginationInfo').textContent = `${s.total} vehicle(s) • Polling every 3s`;
             document.getElementById('lastSyncBadge').textContent = new Date().toLocaleTimeString();
 
             const pct = (n) => s.total > 0 ? ((n / s.total) * 100).toFixed(1) : '0.0';
@@ -1884,11 +1988,174 @@
             }
         });
 
-        // Driver Movement Playback
+        // Driver Movement Playback (smooth road-following animation)
+        function computeBearing(lat1, lng1, lat2, lng2) {
+            const toRad = (d) => d * Math.PI / 180;
+            const toDeg = (r) => r * 180 / Math.PI;
+            const phi1 = toRad(lat1);
+            const phi2 = toRad(lat2);
+            const dLam = toRad(lng2 - lng1);
+            const y = Math.sin(dLam) * Math.cos(phi2);
+            const x = Math.cos(phi1) * Math.sin(phi2) -
+                Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLam);
+            return (toDeg(Math.atan2(y, x)) + 360) % 360;
+        }
+        function lerpAngle(a, b, t) {
+            const diff = ((b - a + 540) % 360) - 180;
+            return (a + diff * t + 360) % 360;
+        }
+        function buildSmoothTrack(rawPoints, snappedCoords) {
+            const raw = (rawPoints || []).filter(p => p && p.latitude !== null && p.longitude !== null);
+            if (!raw.length) return { nodes: [], totalDistM: 0 };
+            const rawMs = raw.map(p => new Date(p.timestamp).getTime());
+
+            if (snappedCoords && snappedCoords.length >= 2 && raw.length >= 2) {
+                const K = snappedCoords.length;
+                const M = raw.length;
+                const cumDist = [0];
+                for (let k = 1; k < K; k++) {
+                    cumDist.push(cumDist[k - 1] + haversineMeters(
+                        snappedCoords[k - 1][0], snappedCoords[k - 1][1],
+                        snappedCoords[k][0], snappedCoords[k][1]
+                    ));
+                }
+                const anchorIdx = new Array(M);
+                anchorIdx[0] = 0;
+                anchorIdx[M - 1] = K - 1;
+                const windowSize = Math.max(40, Math.ceil((K / M) * 4));
+                for (let j = 1; j < M - 1; j++) {
+                    const prevIdx = anchorIdx[j - 1];
+                    const maxAhead = Math.min(K - 1, prevIdx + windowSize);
+                    let bestIdx = prevIdx;
+                    let bestDist = Infinity;
+                    for (let k = prevIdx; k <= maxAhead; k++) {
+                        const d = haversineMeters(raw[j].latitude, raw[j].longitude, snappedCoords[k][0], snappedCoords[k][1]);
+                        if (d < bestDist) { bestDist = d; bestIdx = k; }
+                    }
+                    anchorIdx[j] = bestIdx;
+                }
+                const nodes = [];
+                for (let j = 0; j < M - 1; j++) {
+                    const startK = anchorIdx[j];
+                    const endK = anchorIdx[j + 1];
+                    const pA = raw[j];
+                    const pB = raw[j + 1];
+                    const tA = rawMs[j];
+                    const tB = rawMs[j + 1];
+                    const spanDist = cumDist[endK] - cumDist[startK];
+                    const limit = j === M - 2 ? endK : endK - 1;
+                    for (let k = startK; k <= limit; k++) {
+                        if (k < startK) continue;
+                        const frac = spanDist > 0.01
+                            ? (cumDist[k] - cumDist[startK]) / spanDist
+                            : (endK > startK ? (k - startK) / (endK - startK) : 0);
+                        nodes.push({
+                            lat: snappedCoords[k][0],
+                            lng: snappedCoords[k][1],
+                            distM: cumDist[k],
+                            ms: tA + (tB - tA) * frac,
+                            speed: Number(pA.speed || 0) + (Number(pB.speed || 0) - Number(pA.speed || 0)) * frac,
+                            angle: Number(pA.angle || 0)
+                        });
+                    }
+                }
+                if (!nodes.length || nodes[nodes.length - 1].distM < cumDist[K - 1]) {
+                    const last = raw[M - 1];
+                    nodes.push({
+                        lat: snappedCoords[K - 1][0],
+                        lng: snappedCoords[K - 1][1],
+                        distM: cumDist[K - 1],
+                        ms: rawMs[M - 1],
+                        speed: Number(last.speed || 0),
+                        angle: Number(last.angle || 0)
+                    });
+                }
+                let lastHeading = Number(raw[0].angle || 0);
+                for (let i = 0; i < nodes.length; i++) {
+                    let nextIdx = i + 1;
+                    while (nextIdx < nodes.length &&
+                        haversineMeters(nodes[i].lat, nodes[i].lng, nodes[nextIdx].lat, nodes[nextIdx].lng) < 1.5) {
+                        nextIdx++;
+                    }
+                    if (nextIdx < nodes.length) {
+                        lastHeading = computeBearing(nodes[i].lat, nodes[i].lng, nodes[nextIdx].lat, nodes[nextIdx].lng);
+                    }
+                    nodes[i].angle = lastHeading;
+                }
+                return { nodes, totalDistM: cumDist[K - 1] };
+            }
+
+            const nodes = [];
+            let totalDistM = 0;
+            let lastHeading = Number(raw[0].angle || 0);
+            for (let i = 0; i < raw.length; i++) {
+                const p = raw[i];
+                if (i > 0) {
+                    const seg = haversineMeters(raw[i - 1].latitude, raw[i - 1].longitude, p.latitude, p.longitude);
+                    totalDistM += seg;
+                    if (seg >= 1.5) {
+                        lastHeading = computeBearing(raw[i - 1].latitude, raw[i - 1].longitude, p.latitude, p.longitude);
+                    }
+                }
+                nodes.push({
+                    lat: p.latitude,
+                    lng: p.longitude,
+                    distM: totalDistM,
+                    ms: rawMs[i],
+                    speed: Number(p.speed || 0),
+                    angle: totalDistM === 0 && p.angle !== undefined ? Number(p.angle || 0) : lastHeading
+                });
+            }
+            return { nodes, totalDistM };
+        }
+        function sampleTrackByProgress(track, progress01) {
+            const nodes = track && track.nodes;
+            if (!nodes || !nodes.length) return null;
+            if (nodes.length === 1) return nodes[0];
+            const tClamped = Math.max(0, Math.min(1, progress01));
+            if (track.totalDistM > 5) {
+                const targetDist = tClamped * track.totalDistM;
+                let lo = 0;
+                let hi = nodes.length - 1;
+                while (lo < hi) {
+                    const mid = (lo + hi) >> 1;
+                    if (nodes[mid].distM < targetDist) lo = mid + 1;
+                    else hi = mid;
+                }
+                if (lo === 0) return nodes[0];
+                const a = nodes[lo - 1];
+                const b = nodes[lo];
+                const span = b.distM - a.distM;
+                const f = span > 0.0001 ? Math.max(0, Math.min(1, (targetDist - a.distM) / span)) : 0;
+                return {
+                    lat: a.lat + (b.lat - a.lat) * f,
+                    lng: a.lng + (b.lng - a.lng) * f,
+                    distM: targetDist,
+                    ms: a.ms + (b.ms - a.ms) * f,
+                    speed: a.speed + (b.speed - a.speed) * f,
+                    angle: lerpAngle(a.angle, b.angle, f)
+                };
+            }
+            const fIdx = tClamped * (nodes.length - 1);
+            const i0 = Math.floor(fIdx);
+            const i1 = Math.min(nodes.length - 1, i0 + 1);
+            const f = fIdx - i0;
+            const a = nodes[i0];
+            const b = nodes[i1];
+            return {
+                lat: a.lat + (b.lat - a.lat) * f,
+                lng: a.lng + (b.lng - a.lng) * f,
+                distM: a.distM + (b.distM - a.distM) * f,
+                ms: a.ms + (b.ms - a.ms) * f,
+                speed: a.speed + (b.speed - a.speed) * f,
+                angle: lerpAngle(a.angle, b.angle, f)
+            };
+        }
+
         function stopPlayback() {
-            if (playbackTimer) {
-                clearInterval(playbackTimer);
-                playbackTimer = null;
+            if (playbackRafId !== null) {
+                cancelAnimationFrame(playbackRafId);
+                playbackRafId = null;
             }
             document.getElementById('pbPlayBtn').innerHTML = '<i class="fa-solid fa-play"></i>';
         }
@@ -1897,32 +2164,68 @@
             return L.divIcon({
                 className: 'car-playback-marker',
                 html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);">
-                    <div style="background:rgba(15,23,42,0.92);color:#facc15;border:1px solid #facc15;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap;margin-bottom:3px;box-shadow:0 2px 6px rgba(0,0,0,0.45);">
-                        ${Math.round(speed || 0)} km/h
+                    <div class="pb-car-rot-wrap" style="width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0) 55%), #00D8EB;border:1.5px solid rgba(0,0,0,0.16);display:flex;align-items:center;justify-content:center;box-shadow:inset 0 2px 3px rgba(255,255,255,0.48), inset 0 -2px 4px rgba(0,0,0,0.22), 0 3px 9px rgba(0,0,0,0.34);">
+                        <svg class="pb-car-rot" width="18" height="18" viewBox="0 0 24 24" style="transform:rotate(${deg}deg); filter:drop-shadow(0 1px 1.5px rgba(0,0,0,0.28));">
+                            <path d="M12 2.5 L4.5 20.5 L12 16.2 Z" fill="#FFFFFF"/>
+                            <path d="M12 2.5 L19.5 20.5 L12 16.2 Z" fill="#CBD5E1"/>
+                        </svg>
                     </div>
-                    <div style="width:32px;height:32px;border-radius:50%;background:#2F6BF2;border:2px solid #facc15;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(47,107,242,0.65);transform:rotate(${deg}deg);">
-                        <i class="fa-solid fa-car" style="color:#ffffff;font-size:14px;"></i>
+                    <div class="pb-car-label" style="background:#00D8EB;color:#ffffff;padding:3px 10px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap;margin-top:6px;box-shadow:0 2px 8px rgba(0,0,0,0.22);">
+                        ${Math.round(speed || 0)} km/h
                     </div>
                 </div>`,
                 iconSize: [0, 0],
                 iconAnchor: [0, 0]
             });
         }
-        function renderPlaybackStep(idx) {
-            if (!playbackPoints.length) return;
-            playbackIndex = Math.max(0, Math.min(idx, playbackPoints.length - 1));
-            const pt = playbackPoints[playbackIndex];
-            const pos = [pt.latitude, pt.longitude];
-            const icon = makeCarPlaybackIcon(pt.angle, pt.speed);
+        function renderPlaybackProgress(progress01, isJump = false, dtSec = 0.016) {
+            if (!playbackTrack || !playbackTrack.nodes.length) return;
+            playbackProgress = Math.max(0, Math.min(1, progress01));
+            const sample = sampleTrackByProgress(playbackTrack, playbackProgress);
+            if (!sample) return;
+            if (isJump || playbackSmoothedAngle === undefined) {
+                playbackSmoothedAngle = sample.angle;
+            } else {
+                playbackSmoothedAngle = lerpAngle(playbackSmoothedAngle, sample.angle, Math.min(1, Math.max(0.08, dtSec * 10)));
+            }
+            const pos = [sample.lat, sample.lng];
             if (!playbackMarker) {
-                playbackMarker = L.marker(pos, { icon, zIndexOffset: 1000 }).addTo(map);
+                playbackMarker = L.marker(pos, { icon: makeCarPlaybackIcon(playbackSmoothedAngle, sample.speed), zIndexOffset: 1000 }).addTo(map);
             } else {
                 playbackMarker.setLatLng(pos);
-                playbackMarker.setIcon(icon);
+                const el = playbackMarker.getElement();
+                if (el) {
+                    const rotEl = el.querySelector('.pb-car-rot');
+                    if (rotEl) rotEl.style.transform = `rotate(${playbackSmoothedAngle}deg)`;
+                    const labelEl = el.querySelector('.pb-car-label');
+                    if (labelEl) labelEl.textContent = `${Math.round(sample.speed || 0)} km/h`;
+                }
             }
-            map.panTo(pos, { animate: true, duration: 0.25 });
-            document.getElementById('pbSlider').value = playbackIndex;
-            document.getElementById('pbInfo').textContent = `${playbackIndex + 1}/${playbackPoints.length} • ${pt.speed} km/h`;
+            if (isJump) {
+                map.panTo(pos, { animate: true, duration: 0.35 });
+            } else if (!map.getBounds().pad(-0.32).contains(pos)) {
+                map.panTo(pos, { animate: true, duration: 0.6, easeLinearity: 0.5 });
+            }
+            const pct = Math.round(playbackProgress * 100);
+            document.getElementById('pbSlider').value = String(Math.round(playbackProgress * 1000));
+            document.getElementById('pbInfo').textContent = `${pct}% • ${Math.round(sample.speed || 0)} km/h`;
+        }
+        function startPlaybackLoop() {
+            if (playbackRafId !== null) cancelAnimationFrame(playbackRafId);
+            playbackLastFrameMs = performance.now();
+            function tick(now) {
+                const dtSec = Math.min(0.1, Math.max(0, (now - playbackLastFrameMs) / 1000));
+                playbackLastFrameMs = now;
+                const speedMult = 600 / Number(document.getElementById('pbSpeed').value || 300);
+                playbackProgress = Math.min(1, playbackProgress + (dtSec * speedMult) / playbackBaseDurationSec);
+                renderPlaybackProgress(playbackProgress, false, dtSec);
+                if (playbackProgress >= 1) {
+                    stopPlayback();
+                    return;
+                }
+                playbackRafId = requestAnimationFrame(tick);
+            }
+            playbackRafId = requestAnimationFrame(tick);
         }
         document.getElementById('btnTogglePlayback').addEventListener('click', function () {
             const bar = document.getElementById('playbackBar');
@@ -1932,29 +2235,22 @@
             if (!open) stopPlayback();
         });
         document.getElementById('pbPlayBtn').addEventListener('click', function () {
-            if (!playbackPoints.length) return;
-            if (playbackTimer) {
+            if (!playbackTrack || !playbackTrack.nodes.length) return;
+            if (playbackRafId !== null) {
                 stopPlayback();
                 return;
             }
-            if (playbackIndex >= playbackPoints.length - 1) playbackIndex = 0;
+            if (playbackProgress >= 1) playbackProgress = 0;
             this.innerHTML = '<i class="fa-solid fa-pause"></i>';
-            const intervalMs = Number(document.getElementById('pbSpeed').value || 300);
-            playbackTimer = setInterval(() => {
-                if (playbackIndex >= playbackPoints.length - 1) {
-                    stopPlayback();
-                    return;
-                }
-                renderPlaybackStep(playbackIndex + 1);
-            }, intervalMs);
+            startPlaybackLoop();
         });
         document.getElementById('pbResetBtn').addEventListener('click', () => {
             stopPlayback();
-            renderPlaybackStep(0);
+            renderPlaybackProgress(0, true);
         });
         document.getElementById('pbSlider').addEventListener('input', (e) => {
             stopPlayback();
-            renderPlaybackStep(Number(e.target.value));
+            renderPlaybackProgress(Number(e.target.value) / 1000, true);
         });
 
         let isSatellite = false;

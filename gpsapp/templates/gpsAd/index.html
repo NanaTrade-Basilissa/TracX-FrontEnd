@@ -557,8 +557,8 @@
     <script>
     (function () {
         const VEHICLE_COLORS = [
-            '#2F6BF2', '#10B981', '#F59E0B', '#A855F7',
-            '#EC4899', '#06B6D4', '#F97316', '#84CC16',
+            '#00D8EB', '#10B981', '#F59E0B', '#A855F7',
+            '#EC4899', '#2F6BF2', '#F97316', '#84CC16',
             '#EF4444', '#14B8A6', '#6366F1', '#EAB308'
         ];
         const googleRoadsLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
@@ -648,20 +648,22 @@
 
         function makePinIcon(v) {
             const carColor = getVehicleColor(v);
-            const statusDotColor = v.is_online ? '#20C997' : '#EF4444';
             const opacity = v.is_online ? '1' : '0.78';
+            const deg = Number(v.angle || 0);
             return L.divIcon({
                 className: 't25-pin-wrapper',
                 html: `<div style="position:relative; display:flex; flex-direction:column; align-items:center; transform:translate(-50%, -50%); opacity:${opacity};">
-                    <div style="background:rgba(15,23,42,0.94); color:#fff; padding:3px 8px; border-radius:999px; font-size:10px; font-weight:700; white-space:nowrap; border:1.5px solid ${carColor}; margin-bottom:5px; box-shadow:0 2px 8px rgba(0,0,0,0.45); display:flex; align-items:center; gap:5px;">
-                        <span style="width:6px; height:6px; border-radius:50%; background:${statusDotColor}; flex-shrink:0;"></span>
-                        <span>${escHtml(v.plate_number)} &bull; ${Math.round(v.speed)} km/h</span>
-                    </div>
-                    <div style="position:relative; width:30px; height:30px; display:flex; align-items:center; justify-content:center;">
-                        ${v.is_online ? `<span style="position:absolute; inset:0; border-radius:50%; background:${carColor}; opacity:0.45; animation:t25Pulse 1.8s infinite;"></span>` : ''}
-                        <span style="width:24px; height:24px; border-radius:50%; background:${carColor}; border:2px solid #fff; box-shadow:0 2px 8px rgba(0,0,0,0.6); display:flex; align-items:center; justify-content:center;">
-                            <i class="fa-solid fa-car" style="font-size:11px; color:#fff;"></i>
+                    <div style="position:relative; width:36px; height:36px; display:flex; align-items:center; justify-content:center;">
+                        ${v.is_online ? `<span style="position:absolute; inset:0; border-radius:50%; background:${carColor}; opacity:0.35; animation:t25Pulse 1.8s infinite;"></span>` : ''}
+                        <span style="width:30px; height:30px; border-radius:50%; background:radial-gradient(circle at 35% 30%, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0) 55%), ${carColor}; border:1.5px solid rgba(0,0,0,0.16); box-shadow:inset 0 2px 3px rgba(255,255,255,0.48), inset 0 -2px 4px rgba(0,0,0,0.22), 0 3px 9px rgba(0,0,0,0.34); display:flex; align-items:center; justify-content:center;">
+                            <svg width="16" height="16" viewBox="0 0 24 24" style="transform:rotate(${deg}deg); filter:drop-shadow(0 1px 1.5px rgba(0,0,0,0.28));">
+                                <path d="M12 2.5 L4.5 20.5 L12 16.2 Z" fill="#FFFFFF"/>
+                                <path d="M12 2.5 L19.5 20.5 L12 16.2 Z" fill="#CBD5E1"/>
+                            </svg>
                         </span>
+                    </div>
+                    <div style="background:${carColor}; color:#ffffff; padding:3px 10px; border-radius:6px; font-size:11.5px; font-weight:600; white-space:nowrap; margin-top:5px; box-shadow:0 2px 8px rgba(0,0,0,0.22);">
+                        ${escHtml(v.plate_number)}
                     </div>
                 </div>`,
                 iconSize: [0, 0],

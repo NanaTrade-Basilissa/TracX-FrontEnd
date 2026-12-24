@@ -553,6 +553,22 @@ def api_trips(request):
         duration_mins = max(0, int((last_r.timestamp - first_r.timestamp).total_seconds() // 60))
         playback_records = records[-250:]
         segs = build_vehicle_segments(playback_records)
+        trip_alarms = [
+            {
+                'type': a.alert_type,
+                'title': a.get_alert_type_display(),
+                'message': a.message,
+                'lat': a.latitude,
+                'lng': a.longitude,
+                'timestamp': a.created_at.isoformat(),
+            }
+            for a in v.alerts.filter(
+                latitude__isnull=False,
+                longitude__isnull=False,
+                created_at__gte=first_r.timestamp,
+                created_at__lte=last_r.timestamp,
+            )[:30]
+        ]
         trips.append({
             'vehicle_id': v.id,
             'plate_number': v.plate_number,
@@ -577,6 +593,7 @@ def api_trips(request):
             'start_coords': f"{first_r.latitude:.5f}, {first_r.longitude:.5f}",
             'end_coords': f"{last_r.latitude:.5f}, {last_r.longitude:.5f}",
             'stops': segs['parking'],
+            'alarms': trip_alarms,
             'route': [[r.latitude, r.longitude] for r in playback_records],
             'points': [
                 {
@@ -585,6 +602,9 @@ def api_trips(request):
                     'speed': round(r.speed, 1),
                     'angle': r.angle,
                     'ignition': r.ignition,
+                    'satellites': r.satellites,
+                    'battery_voltage': r.battery_voltage,
+                    'gsm_signal': (r.io_data or {}).get('21') or (r.io_data or {}).get('gsm_signal'),
                     'timestamp': r.timestamp.isoformat(),
                 }
                 for r in playback_records

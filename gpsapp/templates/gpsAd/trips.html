@@ -220,9 +220,9 @@ body {
 
 .live-map-container {
     position: relative;
-    background-color: #161D2A;
+    background-color: #e5e7eb;
     overflow: hidden;
-    height: 520px;
+    height: 600px;
     padding: 0 !important;
 }
 
@@ -243,101 +243,643 @@ body {
     will-change: auto !important;
 }
 
-.map-controls-left {
+/* --- Top-Left Speed Legend --- */
+#tripsMapContainer .replay-speed-legend {
     position: absolute;
-    top: 20px;
-    left: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    z-index: 500;
+    top: 12px;
+    left: 12px;
+    z-index: 650;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(8px);
+    border-radius: 10px;
+    padding: 8px 11px 6px;
+    width: 228px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.16);
+    color: #1f2937;
+    pointer-events: auto;
 }
 
-.map-controls-left button {
-    width: 32px;
-    height: 32px;
-    background-color: var(--bg-card);
-    border: 1px solid var(--border-color);
-    color: white;
-    border-radius: 4px;
+#tripsMapContainer .speed-bar-segments {
+    height: 6px;
+    border-radius: 3px;
+    overflow: hidden;
+    display: flex;
+    width: 100%;
+}
+
+#tripsMapContainer .speed-bar-segments span {
+    flex: 1;
+    height: 100%;
+}
+
+#tripsMapContainer .speed-bar-ticks {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    font-weight: 600;
+    color: #374151;
+    margin-top: 3px;
+    padding: 0 1px;
+}
+
+#tripsMapContainer .speed-bar-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 3px;
+    font-size: 11px;
+    color: #1f2937;
+}
+
+#tripsMapContainer .speed-bar-footer strong {
+    font-weight: 700;
+    color: #111827 !important;
+}
+
+#tripsMapContainer .speed-bar-footer span {
+    color: #4b5563;
+    font-size: 10.5px;
+}
+
+/* --- Left Colored Layer Toggle Pill Stack --- */
+#tripsMapContainer .replay-toggle-stack {
+    position: absolute;
+    top: 84px;
+    left: 12px;
+    z-index: 650;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    pointer-events: none;
+}
+
+#tripsMapContainer .replay-pill {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 13px 4px 5px;
+    border-radius: 999px;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+    user-select: none;
+    width: fit-content;
+    min-width: 150px;
+    transition: opacity 0.2s ease, transform 0.15s ease;
+}
+
+#tripsMapContainer .replay-pill:hover {
+    transform: translateX(2px);
+}
+
+#tripsMapContainer .replay-pill input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+}
+
+#tripsMapContainer .pill-switch {
+    width: 30px;
+    height: 17px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.42);
+    position: relative;
+    flex-shrink: 0;
+    transition: background 0.2s ease;
+}
+
+#tripsMapContainer .pill-switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    transition: transform 0.2s ease;
+}
+
+#tripsMapContainer .replay-pill input:checked + .pill-switch {
+    background: #2563EB;
+}
+
+#tripsMapContainer .replay-pill input:checked + .pill-switch::after {
+    transform: translateX(13px);
+}
+
+#tripsMapContainer .replay-pill input:not(:checked) ~ span {
+    opacity: 0.92;
+}
+
+#tripsMapContainer .pill-track { background: #16C60C; }
+#tripsMapContainer .pill-start { background: #10B981; }
+#tripsMapContainer .pill-end { background: #F59E0B; }
+#tripsMapContainer .pill-alarm { background: #EF4444; }
+#tripsMapContainer .pill-stay { background: #9333EA; }
+#tripsMapContainer .pill-motionless { background: #2563EB; }
+#tripsMapContainer .pill-motionless input:checked + .pill-switch { background: #0f172a; }
+#tripsMapContainer .pill-detail { background: #0EA5E9; }
+
+/* --- Top-Right Google Map Dropdown --- */
+#tripsMapContainer .replay-map-dropdown {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 660;
+}
+
+#tripsMapContainer .replay-map-btn {
+    background: #ffffff !important;
+    color: #1f2937 !important;
+    border: 1px solid rgba(15, 23, 42, 0.12) !important;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     cursor: pointer;
 }
 
-.route-summary-pill {
-    position: absolute;
-    top: 12px;
-    left: 58px;
-    z-index: 500;
-    background: rgba(15, 23, 42, 0.9);
-    border: 1px solid #334155;
-    border-radius: 8px;
-    padding: 6px 12px;
-    color: #e2e8f0;
-    font-size: 12px;
-    display: none;
-    align-items: center;
-    gap: 10px;
-    max-width: calc(100% - 140px);
-    flex-wrap: wrap;
+#tripsMapContainer .replay-map-btn:hover {
+    background: #f9fafb !important;
 }
 
-.route-summary-pill.visible { display: inline-flex; }
-
-.playback-bar {
+#tripsMapContainer .replay-map-menu {
+    display: none;
     position: absolute;
-    bottom: 14px;
+    top: calc(100% + 6px);
+    right: 0;
+    min-width: 170px;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.22);
+    overflow: hidden;
+    padding: 4px;
+}
+
+#tripsMapContainer .replay-map-menu.open {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+#tripsMapContainer .replay-map-menu button {
+    width: 100%;
+    text-align: left;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 6px;
+    padding: 8px 11px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #1f2937 !important;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#tripsMapContainer .replay-map-menu button:hover,
+#tripsMapContainer .replay-map-menu button.active {
+    background: #eff6ff !important;
+    color: #2563EB !important;
+    font-weight: 600;
+}
+
+/* --- Bottom-Left White Zoom Stack --- */
+#tripsMapContainer .replay-zoom-stack {
+    position: absolute;
+    bottom: 20px;
+    left: 12px;
+    z-index: 650;
+    display: flex;
+    flex-direction: column;
+    background: #ffffff;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+}
+
+#tripsMapContainer .replay-zoom-stack button {
+    width: 34px;
+    height: 34px;
+    background: #ffffff !important;
+    border: none !important;
+    border-bottom: 1px solid #e5e7eb !important;
+    color: #374151 !important;
+    font-size: 13px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0;
+}
+
+#tripsMapContainer .replay-zoom-stack button:last-child {
+    border-bottom: none !important;
+}
+
+#tripsMapContainer .replay-zoom-stack button:hover {
+    background: #f3f4f6 !important;
+    color: #111827 !important;
+}
+
+/* --- Bottom-Right White Fullscreen Button --- */
+#tripsMapContainer #mapFullscreenBtn {
+    position: absolute;
+    bottom: 20px;
+    right: 12px;
+    z-index: 650;
+    width: 36px;
+    height: 36px;
+    background: #ffffff !important;
+    color: #374151 !important;
+    border: none !important;
+    border-radius: 6px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+}
+
+#tripsMapContainer #mapFullscreenBtn:hover {
+    background: #f3f4f6 !important;
+    color: #111827 !important;
+}
+
+/* --- Live Telemetry Callout Card & Car Arrow Marker --- */
+.pb-marker-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transform: translate(-50%, -100%);
+    pointer-events: auto;
+}
+
+.pb-live-card {
+    background: #ffffff;
+    color: #1f2937;
+    border-radius: 10px;
+    padding: 10px 13px;
+    min-width: 248px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.26);
+    margin-bottom: 10px;
+    position: relative;
+    font-size: 12px;
+    line-height: 1.35;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    white-space: nowrap;
+}
+
+.pb-live-card.hidden {
+    display: none;
+}
+
+.pb-live-card::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -7px;
+    transform: translateX(-50%);
+    border-left: 7px solid transparent;
+    border-right: 7px solid transparent;
+    border-top: 7px solid #ffffff;
+}
+
+.pb-card-top {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 11.5px;
+    color: #4b5563;
+    border-bottom: 1px solid #f1f5f9;
+    padding-bottom: 6px;
+}
+
+.pb-card-time {
+    font-weight: 600;
+    color: #374151;
+}
+
+.pb-card-meta {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    color: #4b5563;
+}
+
+.pb-card-batt {
+    background: #22C55E;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    line-height: 1.35;
+}
+
+.pb-card-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 14px;
+    margin-top: 7px;
+    font-size: 12px;
+    color: #1f2937;
+}
+
+.pb-card-grid > div {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.pb-card-grid i {
+    color: #3B82F6;
+    font-size: 12px;
+    width: 13px;
+    text-align: center;
+}
+
+.pb-card-addr {
+    margin-top: 6px;
+    padding-top: 5px;
+    border-top: 1px solid #f1f5f9;
+    font-size: 11px;
+    color: #6b7280;
+    white-space: normal;
+    max-width: 248px;
+    line-height: 1.35;
+}
+
+.pb-card-addr:empty {
+    display: none;
+}
+
+.pb-car-anchor {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transform: translateY(15px);
+}
+
+.pb-car-arrow-circle {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(0, 0, 0, 0.16);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.48), inset 0 -2px 4px rgba(0, 0, 0, 0.22), 0 3px 9px rgba(0, 0, 0, 0.34);
+}
+
+.pb-plate-badge {
+    margin-top: 6px;
+    padding: 3px 10px;
+    border-radius: 6px;
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 12px;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+    letter-spacing: 0.01em;
+}
+
+.pb-chevron-marker {
+    pointer-events: none;
+}
+
+/* --- Bottom-Center Dark Replay Bar --- */
+#tripsMapContainer .playback-bar {
+    position: absolute;
+    bottom: 16px;
     left: 50%;
     transform: translateX(-50%);
-    z-index: 600;
-    background: rgba(15, 23, 42, 0.92);
-    border: 1px solid #334155;
-    border-radius: 10px;
-    padding: 8px 14px;
-    display: none;
-    align-items: center;
-    gap: 10px;
+    z-index: 660;
+    background: rgba(34, 38, 46, 0.92);
+    backdrop-filter: blur(10px);
+    border-radius: 14px;
+    padding: 12px 20px 10px;
+    width: min(680px, calc(100% - 124px));
     color: #f8fafc;
-    font-size: 12px;
-    min-width: 320px;
-    max-width: 92%;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
 }
 
-.playback-bar.visible { display: flex; }
+#tripsMapContainer .pb-slider-wrap {
+    width: 100%;
+    display: flex;
+    align-items: center;
+}
 
-.playback-bar button {
-    background: #2F6BF2;
-    border: none;
-    color: #fff;
-    width: 28px;
-    height: 28px;
-    border-radius: 6px;
+#tripsMapContainer #tripPbSlider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(to right, #3B82F6 0%, #3B82F6 var(--pb-pct, 0%), #ffffff var(--pb-pct, 0%), #ffffff 100%) !important;
+    outline: none;
+    border: none !important;
+    cursor: pointer;
+    padding: 0;
+}
+
+#tripsMapContainer #tripPbSlider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 3px solid #3B82F6;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+    cursor: pointer;
+}
+
+#tripsMapContainer #tripPbSlider::-moz-range-thumb {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 3px solid #3B82F6;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+    cursor: pointer;
+}
+
+#tripsMapContainer .pb-controls-row {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 10px;
+}
+
+#tripsMapContainer .pb-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: #d1d5db;
+    min-width: 0;
+}
+
+#tripsMapContainer #tripPbInfo {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#tripsMapContainer #tripPbSpeedBadge {
+    background: rgba(255, 255, 255, 0.14) !important;
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    color: #ffffff !important;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+#tripsMapContainer #tripPbSpeedBadge:hover {
+    background: rgba(59, 130, 246, 0.5) !important;
+}
+
+#tripsMapContainer .pb-center {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+}
+
+#tripsMapContainer .pb-icon-btn {
+    background: transparent !important;
+    border: none !important;
+    color: #ffffff !important;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    flex-shrink: 0;
+    padding: 2px 6px;
+    font-size: 18px;
+    opacity: 0.92;
+    transition: transform 0.15s ease, opacity 0.15s ease;
 }
 
-.playback-bar button.pb-secondary {
-    background: #1e293b;
-    border: 1px solid #334155;
+#tripsMapContainer .pb-icon-btn:hover {
+    opacity: 1;
+    transform: scale(1.1);
 }
 
-.playback-bar input[type="range"] {
-    flex: 1;
-    min-width: 90px;
-    accent-color: #20C997;
+#tripsMapContainer #tripPbPlay {
+    font-size: 24px;
+}
+
+#tripsMapContainer .pb-right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    position: relative;
+}
+
+#tripsMapContainer #tripPbFilterBtn {
+    background: transparent !important;
+    border: none !important;
+    color: #f3f4f6 !important;
+    font-size: 13px;
+    font-weight: 500;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 6px;
 }
 
-.playback-bar select {
-    background: #1e293b;
+#tripsMapContainer #tripPbFilterBtn:hover,
+#tripsMapContainer #tripPbFilterBtn.active {
+    background: rgba(255, 255, 255, 0.14) !important;
+}
+
+#tripsMapContainer .replay-filter-popover {
+    display: none;
+    position: absolute;
+    bottom: calc(100% + 14px);
+    right: -12px;
+    width: 228px;
+    background: rgba(24, 28, 36, 0.96);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 12px;
+    padding: 12px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48);
     color: #f8fafc;
-    border: 1px solid #334155;
+    font-size: 12px;
+    flex-direction: column;
+    gap: 9px;
+}
+
+#tripsMapContainer .replay-filter-popover.open {
+    display: flex;
+}
+
+#tripsMapContainer .rf-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+#tripsMapContainer .rf-row select {
+    background: #111827 !important;
+    color: #f8fafc !important;
+    border: 1px solid #374151 !important;
     border-radius: 6px;
-    padding: 3px 6px;
+    padding: 3px 8px;
+    font-size: 11.5px;
+}
+
+#tripsMapContainer .rf-btn-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+
+#tripsMapContainer .rf-chip-btn {
+    background: #1f2937 !important;
+    border: 1px solid #374151 !important;
+    color: #d1d5db !important;
+    border-radius: 6px;
+    padding: 6px 8px;
     font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+}
+
+#tripsMapContainer .rf-chip-btn.active {
+    border-color: #20C997 !important;
+    color: #20C997 !important;
+    background: rgba(32, 201, 151, 0.12) !important;
 }
 
 .trip-stops-bar {
@@ -385,17 +927,28 @@ body {
 
 @media (max-width: 960px) {
     .live-map-container {
-        height: 340px;
+        height: 460px;
     }
-    .route-summary-pill {
-        max-width: calc(100% - 76px);
+    #tripsMapContainer .replay-speed-legend {
+        width: 190px;
+        padding: 6px 8px 5px;
     }
-    .playback-bar {
-        min-width: 0;
-        width: calc(100% - 20px);
-        flex-wrap: wrap;
-        gap: 6px;
-        padding: 8px 10px;
+    #tripsMapContainer .replay-toggle-stack {
+        top: 76px;
+        gap: 5px;
+    }
+    #tripsMapContainer .replay-pill {
+        font-size: 11px;
+        min-width: 132px;
+        padding: 3px 10px 3px 4px;
+    }
+    #tripsMapContainer .playback-bar {
+        width: calc(100% - 108px);
+        padding: 10px 12px 8px;
+        bottom: 12px;
+    }
+    #tripsMapContainer .pb-center {
+        gap: 14px;
     }
 }
 
@@ -535,45 +1088,107 @@ body {
         <div class="card" style="padding:16px;"><small style="color:var(--text-secondary);">Total Distance</small><h3 id="tripDist" style="font-size:24px; margin-top:6px; color:#3b82f6;">0 km</h3></div>
     </section>
 
-    <!-- Map Layer Options Sub-header (matching Live Tracking) -->
-    <div class="map-layers-row">
-        <button type="button" class="layer-btn" id="btnToggleGeofences"><i class="fa-solid fa-draw-polygon"></i> Geofences</button>
-        <button type="button" class="layer-btn" id="btnToggleTraffic"><i class="fa-solid fa-traffic-light"></i> Traffic</button>
-        <button type="button" class="layer-btn" id="btnToggleHeatmap"><i class="fa-solid fa-fire"></i> Heatmap</button>
-        <button type="button" class="layer-btn" id="btnToggleMapStyle"><i class="fa-solid fa-layer-group"></i> Satellite</button>
-        <button type="button" class="layer-btn" id="btnTogglePlayback" style="border-color:#20C997; color:#20C997;"><i class="fa-solid fa-play"></i> Playback</button>
-        <button type="button" class="layer-btn" id="tripSnapRoadBtn" style="border-color:#20C997; color:#20C997;"><i class="fa-solid fa-road"></i> Snap to Road</button>
-        <button type="button" class="layer-btn" id="tripFullViewBtn"><i class="fa-solid fa-expand"></i> Full View</button>
-    </div>
-
-    <!-- Route Map & Driver Playback Viewport (matching Live Tracking) -->
+    <!-- Route Replay Viewport -->
     <div class="card live-map-container" id="tripsMapContainer">
         <div id="tripsMap" style="width: 100%; height: 100%; min-height: 0; z-index: 1;"></div>
-        <div class="route-summary-pill" id="routeSummaryPill">
-            <span style="color:#20C997; font-weight:700;">● Start</span>
-            <span id="routeStartLabel">--</span>
-            <span>→</span>
-            <span style="color:#EF4444; font-weight:700;">● End</span>
-            <span id="routeEndLabel">--</span>
-            <span id="routeDistLabel" style="color:#60a5fa; font-weight:600;"></span>
+
+        <!-- Top-Left Speed Legend -->
+        <div class="replay-speed-legend">
+            <div class="speed-bar-segments">
+                <span style="background:#3B82F6;" title="0 - 20 km/h"></span>
+                <span style="background:#10B981;" title="20 - 40 km/h"></span>
+                <span style="background:#22C55E;" title="40 - 60 km/h"></span>
+                <span style="background:#84CC16;" title="60 - 80 km/h"></span>
+                <span style="background:#F59E0B;" title="80 - 100 km/h"></span>
+                <span style="background:#EF4444;" title="100 - 120 km/h"></span>
+                <span style="background:#991B1B;" title="120+ km/h"></span>
+            </div>
+            <div class="speed-bar-ticks">
+                <span>0</span><span>20</span><span>40</span><span>60</span><span>80</span><span>100</span><span>120</span>
+            </div>
+            <div class="speed-bar-footer">
+                <strong>Track line Speed</strong>
+                <span>km/h</span>
+            </div>
         </div>
-        <div class="map-controls-left">
+
+        <!-- Left Colored Layer Toggle Pills -->
+        <div class="replay-toggle-stack">
+            <label class="replay-pill pill-track"><input type="checkbox" id="toggleTrackLine" checked><span class="pill-switch"></span><span>Track line</span></label>
+            <label class="replay-pill pill-start"><input type="checkbox" id="toggleStartLoc" checked><span class="pill-switch"></span><span>Start location</span></label>
+            <label class="replay-pill pill-end"><input type="checkbox" id="toggleEndLoc" checked><span class="pill-switch"></span><span>End location</span></label>
+            <label class="replay-pill pill-alarm"><input type="checkbox" id="toggleAlarmPos" checked><span class="pill-switch"></span><span>Alarm position</span></label>
+            <label class="replay-pill pill-stay"><input type="checkbox" id="toggleLongestStay" checked><span class="pill-switch"></span><span>Longest stay</span></label>
+            <label class="replay-pill pill-motionless"><input type="checkbox" id="toggleMotionless"><span class="pill-switch"></span><span>Motionless position</span></label>
+            <label class="replay-pill pill-detail"><input type="checkbox" id="toggleDetailMarker"><span class="pill-switch"></span><span>Detail marker</span></label>
+        </div>
+
+        <!-- Top-Right Map Style Dropdown -->
+        <div class="replay-map-dropdown" id="mapStyleDropdown">
+            <button type="button" class="replay-map-btn" id="mapStyleDropdownBtn">
+                <span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;font-weight:800;font-size:13px;background:conic-gradient(#EA4335 0deg 90deg,#FBBC05 90deg 180deg,#34A853 180deg 270deg,#4285F4 270deg 360deg);-webkit-background-clip:text;background-clip:text;color:transparent;">G</span>
+                <span id="mapStyleLabel">Google Map</span>
+                <i class="fa-solid fa-chevron-down" style="font-size:10px;color:#6b7280;"></i>
+            </button>
+            <div class="replay-map-menu" id="mapStyleDropdownMenu">
+                <button type="button" data-layer="google" class="active"><i class="fa-solid fa-map"></i> Google Map</button>
+                <button type="button" data-layer="satellite"><i class="fa-solid fa-earth-africa"></i> Satellite</button>
+                <button type="button" data-layer="osm"><i class="fa-solid fa-road"></i> Street Map (OSM)</button>
+                <button type="button" data-layer="esri"><i class="fa-solid fa-layer-group"></i> Esri Street</button>
+            </div>
+        </div>
+
+        <!-- Bottom-Left Zoom Controls -->
+        <div class="replay-zoom-stack">
             <button type="button" id="mapZoomInBtn" title="Zoom In"><i class="fa-solid fa-plus"></i></button>
+            <button type="button" id="mapFitRouteBtn" title="Fit Route"><i class="fa-solid fa-person-walking"></i></button>
             <button type="button" id="mapZoomOutBtn" title="Zoom Out"><i class="fa-solid fa-minus"></i></button>
-            <button type="button" id="mapFitRouteBtn" title="Fit Route"><i class="fa-solid fa-crosshairs"></i></button>
-            <button type="button" id="mapFullscreenBtn" title="Open Map in Full View"><i class="fa-solid fa-expand"></i></button>
         </div>
-        <div class="playback-bar visible" id="playbackBar">
-            <button type="button" id="tripPbPlay" title="Play / Pause"><i class="fa-solid fa-play"></i></button>
-            <button type="button" id="tripPbReset" class="pb-secondary" title="Reset"><i class="fa-solid fa-rotate-left"></i></button>
-            <input type="range" id="tripPbSlider" min="0" max="0" value="0">
-            <select id="tripPbSpeed">
-                <option value="600">1x</option>
-                <option value="300" selected>2x</option>
-                <option value="120">5x</option>
-                <option value="50">10x</option>
-            </select>
-            <span id="tripPbInfo" style="white-space:nowrap; color:#cbd5e1;">0/0</span>
+
+        <!-- Bottom-Right Fullscreen Button -->
+        <button type="button" id="mapFullscreenBtn" title="Open Map in Full View"><i class="fa-solid fa-expand"></i></button>
+
+        <!-- Bottom-Center Floating Replay Bar -->
+        <div class="playback-bar" id="playbackBar">
+            <div class="pb-slider-wrap">
+                <input type="range" id="tripPbSlider" min="0" max="1000" value="0">
+            </div>
+            <div class="pb-controls-row">
+                <div class="pb-left">
+                    <span id="tripPbInfo">0 / 0</span>
+                    <button type="button" id="tripPbSpeedBadge" title="Click to change playback speed">1x</button>
+                </div>
+                <div class="pb-center">
+                    <button type="button" class="pb-icon-btn" id="tripPbBack" title="Step Back"><i class="fa-solid fa-backward"></i></button>
+                    <button type="button" class="pb-icon-btn" id="tripPbPlay" title="Play / Pause"><i class="fa-solid fa-play"></i></button>
+                    <button type="button" class="pb-icon-btn" id="tripPbForward" title="Step Forward"><i class="fa-solid fa-forward"></i></button>
+                </div>
+                <div class="pb-right">
+                    <button type="button" id="tripPbFilterBtn" title="Replay Options"><i class="fa-solid fa-gear"></i> Filter</button>
+                    <div class="replay-filter-popover" id="replayFilterPopover">
+                        <div class="rf-row">
+                            <span>Speed</span>
+                            <select id="tripPbSpeed">
+                                <option value="600" selected>1x</option>
+                                <option value="300">2x</option>
+                                <option value="120">5x</option>
+                                <option value="50">10x</option>
+                            </select>
+                        </div>
+                        <label class="rf-row" style="cursor:pointer;">
+                            <span>Live Info Card</span>
+                            <input type="checkbox" id="toggleInfoCardChk" checked style="accent-color:#22C55E;cursor:pointer;">
+                        </label>
+                        <div class="rf-btn-grid">
+                            <button type="button" class="rf-chip-btn active" id="tripSnapRoadBtn"><i class="fa-solid fa-road"></i> Snap Road</button>
+                            <button type="button" class="rf-chip-btn" id="tripPbReset"><i class="fa-solid fa-rotate-left"></i> Reset</button>
+                            <button type="button" class="rf-chip-btn" id="btnToggleGeofences"><i class="fa-solid fa-draw-polygon"></i> Geofences</button>
+                            <button type="button" class="rf-chip-btn" id="btnToggleTraffic"><i class="fa-solid fa-traffic-light"></i> Traffic</button>
+                            <button type="button" class="rf-chip-btn" id="btnToggleHeatmap" style="grid-column: 1 / -1;"><i class="fa-solid fa-fire"></i> Heatmap</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -602,8 +1217,8 @@ body {
     </div>
     <script>
     const VEHICLE_COLORS = [
-        '#2F6BF2', '#10B981', '#F59E0B', '#A855F7',
-        '#EC4899', '#06B6D4', '#F97316', '#84CC16',
+        '#00D8EB', '#10B981', '#F59E0B', '#A855F7',
+        '#EC4899', '#2F6BF2', '#F97316', '#84CC16',
         '#EF4444', '#14B8A6', '#6366F1', '#EAB308'
     ];
     const googleRoadsLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
@@ -631,28 +1246,192 @@ body {
     });
     const satelliteHybrid = L.layerGroup([satImagery, satRoads, satLabels]);
 
-    const tripsMap = L.map('tripsMap', { zoomControl: false, layers: [streetLayer] }).setView([5.7414, 0.0382], 13);
-    L.control.layers({
-        'Street Map': streetLayer,
-        'Satellite': satelliteHybrid,
-        'Google Road Map': googleRoadsLayer,
-        'OpenStreetMap': osmLayer
-    }, null, { position: 'topright' }).addTo(tripsMap);
+    const tripsMap = L.map('tripsMap', { zoomControl: false, layers: [googleRoadsLayer] }).setView([5.7414, 0.0382], 13);
 
-    let isSatellite = false;
-    tripsMap.on('baselayerchange', function (e) {
+    const MAP_LAYERS = {
+        google: { layer: googleRoadsLayer, label: 'Google Map', isSat: false },
+        satellite: { layer: satelliteHybrid, label: 'Satellite', isSat: true },
+        osm: { layer: osmLayer, label: 'Street Map (OSM)', isSat: false },
+        esri: { layer: streetLayer, label: 'Esri Street', isSat: false }
+    };
+
+    function setBaseMapLayer(key) {
+        const cfg = MAP_LAYERS[key] || MAP_LAYERS.google;
+        Object.values(MAP_LAYERS).forEach(entry => {
+            if (tripsMap.hasLayer(entry.layer)) tripsMap.removeLayer(entry.layer);
+        });
+        cfg.layer.addTo(tripsMap);
         const el = document.getElementById('tripsMap');
-        const styleBtn = document.getElementById('btnToggleMapStyle');
-        if (e.name === 'Satellite') {
-            el.classList.add('satellite-active');
-            isSatellite = true;
-            if (styleBtn) styleBtn.innerHTML = '<i class="fa-solid fa-map"></i> Street Map';
-        } else {
-            el.classList.remove('satellite-active');
-            isSatellite = false;
-            if (styleBtn) styleBtn.innerHTML = '<i class="fa-solid fa-layer-group"></i> Satellite';
-        }
+        if (cfg.isSat) el.classList.add('satellite-active');
+        else el.classList.remove('satellite-active');
+        document.getElementById('mapStyleLabel').textContent = cfg.label;
+        document.querySelectorAll('#mapStyleDropdownMenu button[data-layer]').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.layer === key);
+        });
+    }
+
+    const mapStyleBtn = document.getElementById('mapStyleDropdownBtn');
+    const mapStyleMenu = document.getElementById('mapStyleDropdownMenu');
+    mapStyleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        mapStyleMenu.classList.toggle('open');
     });
+    mapStyleMenu.querySelectorAll('button[data-layer]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setBaseMapLayer(btn.dataset.layer);
+            mapStyleMenu.classList.remove('open');
+        });
+    });
+
+    // 7 Independent Overlay Layer Groups matching left pill toggles
+    const trackLineGroup = L.layerGroup().addTo(tripsMap);
+    const startLocGroup = L.layerGroup().addTo(tripsMap);
+    const endLocGroup = L.layerGroup().addTo(tripsMap);
+    const alarmPosGroup = L.layerGroup().addTo(tripsMap);
+    const longestStayGroup = L.layerGroup().addTo(tripsMap);
+    const motionlessGroup = L.layerGroup(); // unchecked by default
+    const detailMarkerGroup = L.layerGroup(); // unchecked by default
+    const trackSubGroups = {}; // vehicle_id -> L.layerGroup inside trackLineGroup
+
+    const PILL_LAYER_BINDINGS = [
+        ['toggleTrackLine', trackLineGroup],
+        ['toggleStartLoc', startLocGroup],
+        ['toggleEndLoc', endLocGroup],
+        ['toggleAlarmPos', alarmPosGroup],
+        ['toggleLongestStay', longestStayGroup],
+        ['toggleMotionless', motionlessGroup],
+        ['toggleDetailMarker', detailMarkerGroup]
+    ];
+    PILL_LAYER_BINDINGS.forEach(([id, group]) => {
+        const chk = document.getElementById(id);
+        if (!chk) return;
+        chk.addEventListener('change', () => {
+            if (chk.checked) {
+                if (!tripsMap.hasLayer(group)) group.addTo(tripsMap);
+            } else {
+                if (tripsMap.hasLayer(group)) tripsMap.removeLayer(group);
+            }
+        });
+    });
+
+    function clearAllOverlayGroups() {
+        trackLineGroup.clearLayers();
+        Object.keys(trackSubGroups).forEach(k => delete trackSubGroups[k]);
+        startLocGroup.clearLayers();
+        endLocGroup.clearLayers();
+        alarmPosGroup.clearLayers();
+        longestStayGroup.clearLayers();
+        motionlessGroup.clearLayers();
+        detailMarkerGroup.clearLayers();
+    }
+
+    function getSpeedColor(speedKmh) {
+        const s = Number(speedKmh || 0);
+        if (s < 20) return '#3B82F6';
+        if (s < 40) return '#10B981';
+        if (s < 60) return '#22C55E';
+        if (s < 80) return '#84CC16';
+        if (s < 100) return '#F59E0B';
+        if (s < 120) return '#EF4444';
+        return '#991B1B';
+    }
+
+    function formatLocalTimestamp(ms) {
+        const d = new Date(ms);
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function formatBatteryPct(voltage) {
+        if (voltage === null || voltage === undefined || Number.isNaN(Number(voltage))) return 100;
+        const v = Number(voltage);
+        if (v <= 5.5) {
+            return Math.max(0, Math.min(100, Math.round(((v - 3.4) / 0.8) * 100)));
+        }
+        return Math.max(0, Math.min(100, Math.round(((v - 11.5) / 2.7) * 100)));
+    }
+
+    function formatDurationHMS(startIso, endIso) {
+        const secs = Math.max(0, Math.floor((new Date(endIso).getTime() - new Date(startIso).getTime()) / 1000));
+        const h = Math.floor(secs / 3600);
+        const m = Math.floor((secs % 3600) / 60);
+        const s = secs % 60;
+        if (h > 0) return `${h}H ${m}M ${s}S`;
+        if (m > 0) return `${m}M ${s}S`;
+        return `${s}S`;
+    }
+
+    function drawSpeedColoredTrack(vId, t, track) {
+        if (trackSubGroups[vId]) {
+            trackLineGroup.removeLayer(trackSubGroups[vId]);
+        }
+        const sub = L.layerGroup();
+        trackSubGroups[vId] = sub;
+        const nodes = track && track.nodes ? track.nodes : [];
+        if (nodes.length < 2) {
+            sub.addTo(trackLineGroup);
+            return null;
+        }
+
+        let segStart = 0;
+        let curColor = getSpeedColor(nodes[0].speed);
+        let segSpeedSum = Number(nodes[0].speed || 0);
+        let segCount = 1;
+        const allBounds = [];
+
+        const flushSegment = (endIdx) => {
+            const latlngs = [];
+            for (let k = segStart; k <= endIdx; k++) {
+                latlngs.push([nodes[k].lat, nodes[k].lng]);
+                allBounds.push([nodes[k].lat, nodes[k].lng]);
+            }
+            if (latlngs.length < 2) return;
+            const avgSpd = Math.round(segSpeedSum / Math.max(1, segCount));
+            L.polyline(latlngs, {
+                color: curColor,
+                weight: 5,
+                opacity: 0.95,
+                lineCap: 'round',
+                lineJoin: 'round'
+            }).addTo(sub).bindTooltip(`${t.plate_number} • ${avgSpd} km/h`, { sticky: true });
+        };
+
+        for (let i = 1; i < nodes.length; i++) {
+            const c = getSpeedColor(nodes[i].speed);
+            if (c !== curColor) {
+                flushSegment(i);
+                segStart = i - 1;
+                curColor = c;
+                segSpeedSum = Number(nodes[i - 1].speed || 0) + Number(nodes[i].speed || 0);
+                segCount = 2;
+            } else {
+                segSpeedSum += Number(nodes[i].speed || 0);
+                segCount++;
+            }
+        }
+        flushSegment(nodes.length - 1);
+
+        // White directional chevrons spaced evenly along the track
+        const chevronSpacing = Math.max(140, (track.totalDistM || 0) / 32);
+        let nextDist = chevronSpacing * 0.5;
+        for (let i = 1; i < nodes.length - 1; i++) {
+            if (nodes[i].distM >= nextDist) {
+                const rot = Number(nodes[i].angle || 0);
+                const icon = L.divIcon({
+                    className: 'pb-chevron-marker',
+                    html: `<svg width="11" height="11" viewBox="0 0 12 12" style="transform:translate(-50%,-50%) rotate(${rot}deg);filter:drop-shadow(0 1px 1px rgba(0,0,0,0.45));"><path d="M2 8.5 L6 3 L10 8.5" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+                    iconSize: [0, 0],
+                    iconAnchor: [0, 0]
+                });
+                L.marker([nodes[i].lat, nodes[i].lng], { icon, interactive: false }).addTo(sub);
+                nextDist = nodes[i].distM + chevronSpacing;
+            }
+        }
+
+        sub.addTo(trackLineGroup);
+        return allBounds.length ? L.latLngBounds(allBounds) : null;
+    }
 
     const heatOverlay = L.layerGroup();
     let heatVisible = false;
@@ -668,20 +1447,26 @@ body {
         });
     }
 
-    const routesGroup = L.layerGroup().addTo(tripsMap);
     let tripRouteLayers = {};
-    let pinLayer = L.layerGroup().addTo(tripsMap);
     let cachedTrips = [];
     const selectedVehicleIds = new Set();
     let hasUserSelected = false;
     let lastRenderedSignature = '';
     let renderGeneration = 0;
     let pbMarkers = {};
+    let pbSmoothedAngles = {};
+    let activeCardVehicleId = null;
     let pbMode = 'single';
     let pbTimestamps = [];
-    let pbTotalSteps = 0;
-    let pbIdx = 0;
-    let pbTimer = null;
+    let pbHasTrack = false;
+    let tripSmoothTracks = {};
+    let pbLatestSamples = {};
+    let pbProgress = 0;
+    let pbBaseDurationSec = 25;
+    let pbRafId = null;
+    let pbLastFrameMs = 0;
+    let pbLastPopupUpdateMs = 0;
+    let pbLastPlaceLookupMs = 0;
     let snapToRoad = true;
     const placeNameCache = {};
     const placeNameInFlight = {};
@@ -700,6 +1485,7 @@ body {
             if (tripsMap.hasLayer(m)) tripsMap.removeLayer(m);
         });
         pbMarkers = {};
+        pbSmoothedAngles = {};
     }
 
     function findPointAtTime(points, targetMs) {
@@ -719,16 +1505,261 @@ body {
         return { point: points[lo], started: true };
     }
 
+    function computeBearing(lat1, lng1, lat2, lng2) {
+        const toRad = (d) => d * Math.PI / 180;
+        const toDeg = (r) => r * 180 / Math.PI;
+        const phi1 = toRad(lat1);
+        const phi2 = toRad(lat2);
+        const dLam = toRad(lng2 - lng1);
+        const y = Math.sin(dLam) * Math.cos(phi2);
+        const x = Math.cos(phi1) * Math.sin(phi2) -
+            Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLam);
+        return (toDeg(Math.atan2(y, x)) + 360) % 360;
+    }
+
+    function lerpAngle(a, b, t) {
+        const diff = ((b - a + 540) % 360) - 180;
+        return (a + diff * t + 360) % 360;
+    }
+
+    function buildSmoothTrack(rawPoints, snappedCoords) {
+        const raw = (rawPoints || []).filter(p => p && p.lat !== null && p.lng !== null);
+        if (!raw.length) {
+            return { nodes: [], totalDistM: 0, startMs: 0, endMs: 0 };
+        }
+        const rawMs = raw.map(p => new Date(p.timestamp).getTime());
+
+        if (snappedCoords && snappedCoords.length >= 2 && raw.length >= 2) {
+            const K = snappedCoords.length;
+            const M = raw.length;
+            const cumDist = [0];
+            for (let k = 1; k < K; k++) {
+                const seg = haversineMeters(
+                    snappedCoords[k - 1][0], snappedCoords[k - 1][1],
+                    snappedCoords[k][0], snappedCoords[k][1]
+                );
+                cumDist.push(cumDist[k - 1] + seg);
+            }
+
+            const anchorIdx = new Array(M);
+            anchorIdx[0] = 0;
+            anchorIdx[M - 1] = K - 1;
+            const windowSize = Math.max(40, Math.ceil((K / M) * 4));
+            for (let j = 1; j < M - 1; j++) {
+                const prevIdx = anchorIdx[j - 1];
+                const maxAhead = Math.min(K - 1, prevIdx + windowSize);
+                let bestIdx = prevIdx;
+                let bestDist = Infinity;
+                const rLat = raw[j].lat;
+                const rLng = raw[j].lng;
+                for (let k = prevIdx; k <= maxAhead; k++) {
+                    const d = haversineMeters(rLat, rLng, snappedCoords[k][0], snappedCoords[k][1]);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        bestIdx = k;
+                    }
+                }
+                anchorIdx[j] = bestIdx;
+            }
+
+            const nodes = [];
+            for (let j = 0; j < M - 1; j++) {
+                const startK = anchorIdx[j];
+                const endK = anchorIdx[j + 1];
+                const pA = raw[j];
+                const pB = raw[j + 1];
+                const tA = rawMs[j];
+                const tB = rawMs[j + 1];
+                const spanDist = cumDist[endK] - cumDist[startK];
+                const limit = j === M - 2 ? endK : endK - 1;
+                for (let k = startK; k <= limit; k++) {
+                    if (k < startK) continue;
+                    const frac = spanDist > 0.01
+                        ? (cumDist[k] - cumDist[startK]) / spanDist
+                        : (endK > startK ? (k - startK) / (endK - startK) : 0);
+                    nodes.push({
+                        lat: snappedCoords[k][0],
+                        lng: snappedCoords[k][1],
+                        distM: cumDist[k],
+                        ms: tA + (tB - tA) * frac,
+                        speed: Number(pA.speed || 0) + (Number(pB.speed || 0) - Number(pA.speed || 0)) * frac,
+                        angle: Number(pA.angle || 0),
+                        ignition: frac < 0.5 ? Boolean(pA.ignition) : Boolean(pB.ignition),
+                        satellites: frac < 0.5 ? (pA.satellites ?? 0) : (pB.satellites ?? 0),
+                        battery_voltage: frac < 0.5 ? pA.battery_voltage : pB.battery_voltage,
+                        gsm_signal: frac < 0.5 ? pA.gsm_signal : pB.gsm_signal
+                    });
+                }
+            }
+            if (!nodes.length || nodes[nodes.length - 1].distM < cumDist[K - 1]) {
+                const last = raw[M - 1];
+                nodes.push({
+                    lat: snappedCoords[K - 1][0],
+                    lng: snappedCoords[K - 1][1],
+                    distM: cumDist[K - 1],
+                    ms: rawMs[M - 1],
+                    speed: Number(last.speed || 0),
+                    angle: Number(last.angle || 0),
+                    ignition: Boolean(last.ignition),
+                    satellites: last.satellites ?? 0,
+                    battery_voltage: last.battery_voltage,
+                    gsm_signal: last.gsm_signal
+                });
+            }
+
+            let lastHeading = Number(raw[0].angle || 0);
+            for (let i = 0; i < nodes.length; i++) {
+                let nextIdx = i + 1;
+                while (nextIdx < nodes.length &&
+                    haversineMeters(nodes[i].lat, nodes[i].lng, nodes[nextIdx].lat, nodes[nextIdx].lng) < 1.5) {
+                    nextIdx++;
+                }
+                if (nextIdx < nodes.length) {
+                    lastHeading = computeBearing(nodes[i].lat, nodes[i].lng, nodes[nextIdx].lat, nodes[nextIdx].lng);
+                }
+                nodes[i].angle = lastHeading;
+            }
+
+            return {
+                nodes,
+                totalDistM: cumDist[K - 1],
+                startMs: rawMs[0],
+                endMs: rawMs[M - 1]
+            };
+        }
+
+        const nodes = [];
+        let totalDistM = 0;
+        let lastHeading = Number(raw[0].angle || 0);
+        for (let i = 0; i < raw.length; i++) {
+            const p = raw[i];
+            if (i > 0) {
+                const seg = haversineMeters(raw[i - 1].lat, raw[i - 1].lng, p.lat, p.lng);
+                totalDistM += seg;
+                if (seg >= 1.5) {
+                    lastHeading = computeBearing(raw[i - 1].lat, raw[i - 1].lng, p.lat, p.lng);
+                }
+            }
+            nodes.push({
+                lat: p.lat,
+                lng: p.lng,
+                distM: totalDistM,
+                ms: rawMs[i],
+                speed: Number(p.speed || 0),
+                angle: p.angle !== undefined && p.angle !== null && totalDistM === 0 ? Number(p.angle) : lastHeading,
+                ignition: Boolean(p.ignition),
+                satellites: p.satellites ?? 0,
+                battery_voltage: p.battery_voltage,
+                gsm_signal: p.gsm_signal
+            });
+        }
+        return {
+            nodes,
+            totalDistM,
+            startMs: rawMs[0],
+            endMs: rawMs[raw.length - 1]
+        };
+    }
+
+    function sampleTrackByProgress(track, progress01) {
+        const nodes = track && track.nodes;
+        if (!nodes || !nodes.length) return null;
+        if (nodes.length === 1) return { ...nodes[0], started: true };
+        const tClamped = Math.max(0, Math.min(1, progress01));
+        if (track.totalDistM > 5) {
+            const targetDist = tClamped * track.totalDistM;
+            let lo = 0;
+            let hi = nodes.length - 1;
+            while (lo < hi) {
+                const mid = (lo + hi) >> 1;
+                if (nodes[mid].distM < targetDist) lo = mid + 1;
+                else hi = mid;
+            }
+            if (lo === 0) return { ...nodes[0], started: true };
+            const a = nodes[lo - 1];
+            const b = nodes[lo];
+            const span = b.distM - a.distM;
+            const f = span > 0.0001 ? Math.max(0, Math.min(1, (targetDist - a.distM) / span)) : 0;
+            return {
+                lat: a.lat + (b.lat - a.lat) * f,
+                lng: a.lng + (b.lng - a.lng) * f,
+                distM: targetDist,
+                ms: a.ms + (b.ms - a.ms) * f,
+                speed: a.speed + (b.speed - a.speed) * f,
+                angle: lerpAngle(a.angle, b.angle, f),
+                ignition: f < 0.5 ? a.ignition : b.ignition,
+                satellites: f < 0.5 ? a.satellites : b.satellites,
+                battery_voltage: f < 0.5 ? a.battery_voltage : b.battery_voltage,
+                gsm_signal: f < 0.5 ? a.gsm_signal : b.gsm_signal,
+                started: true
+            };
+        }
+        const fIdx = tClamped * (nodes.length - 1);
+        const i0 = Math.floor(fIdx);
+        const i1 = Math.min(nodes.length - 1, i0 + 1);
+        const f = fIdx - i0;
+        const a = nodes[i0];
+        const b = nodes[i1];
+        return {
+            lat: a.lat + (b.lat - a.lat) * f,
+            lng: a.lng + (b.lng - a.lng) * f,
+            distM: a.distM + (b.distM - a.distM) * f,
+            ms: a.ms + (b.ms - a.ms) * f,
+            speed: a.speed + (b.speed - a.speed) * f,
+            angle: lerpAngle(a.angle, b.angle, f),
+            ignition: f < 0.5 ? a.ignition : b.ignition,
+            satellites: f < 0.5 ? a.satellites : b.satellites,
+            battery_voltage: f < 0.5 ? a.battery_voltage : b.battery_voltage,
+            gsm_signal: f < 0.5 ? a.gsm_signal : b.gsm_signal,
+            started: true
+        };
+    }
+
+    function sampleTrackByTime(track, targetMs) {
+        const nodes = track && track.nodes;
+        if (!nodes || !nodes.length) return null;
+        if (targetMs < nodes[0].ms) return { ...nodes[0], started: false };
+        const last = nodes[nodes.length - 1];
+        if (targetMs >= last.ms) return { ...last, started: true };
+        let lo = 0;
+        let hi = nodes.length - 1;
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (nodes[mid].ms < targetMs) lo = mid + 1;
+            else hi = mid;
+        }
+        if (lo === 0) return { ...nodes[0], started: true };
+        const a = nodes[lo - 1];
+        const b = nodes[lo];
+        const span = b.ms - a.ms;
+        const f = span > 0 ? Math.max(0, Math.min(1, (targetMs - a.ms) / span)) : 0;
+        return {
+            lat: a.lat + (b.lat - a.lat) * f,
+            lng: a.lng + (b.lng - a.lng) * f,
+            distM: a.distM + (b.distM - a.distM) * f,
+            ms: targetMs,
+            speed: a.speed + (b.speed - a.speed) * f,
+            angle: lerpAngle(a.angle, b.angle, f),
+            ignition: f < 0.5 ? a.ignition : b.ignition,
+            satellites: f < 0.5 ? a.satellites : b.satellites,
+            battery_voltage: f < 0.5 ? a.battery_voltage : b.battery_voltage,
+            gsm_signal: f < 0.5 ? a.gsm_signal : b.gsm_signal,
+            started: true
+        };
+    }
+
     function buildPlaybackTimeline(selectedTrips) {
         pbTimestamps = [];
-        pbTotalSteps = 0;
+        pbHasTrack = false;
         if (!selectedTrips.length) {
             pbMode = 'single';
             return;
         }
+        const maxDistM = Math.max(200, ...selectedTrips.map(t => Number(t.distance_km || 0) * 1000));
+        pbBaseDurationSec = Math.min(180, Math.max(18, maxDistM / 120));
+        pbHasTrack = selectedTrips.some(t => (t.points || []).length > 0);
         if (selectedTrips.length === 1) {
             pbMode = 'single';
-            pbTotalSteps = (selectedTrips[0].points || []).length;
             return;
         }
         const ranges = selectedTrips
@@ -740,7 +1771,6 @@ body {
             }));
         if (!ranges.length) {
             pbMode = 'single';
-            pbTotalSteps = 0;
             return;
         }
         const maxStart = Math.max(...ranges.map(r => r.start));
@@ -764,11 +1794,9 @@ body {
                 sorted = sampled;
             }
             pbTimestamps = sorted;
-            pbTotalSteps = pbTimestamps.length;
         } else {
             pbMode = 'progress';
             pbTimestamps = [];
-            pbTotalSteps = Math.max(...selectedTrips.map(t => (t.points || []).length), 1);
         }
     }
 
@@ -880,11 +1908,12 @@ body {
                 if (res.ok) {
                     const data = await res.json();
                     const a = (data && data.address) || {};
+                    const city = a.city || a.town || a.village || a.suburb || a.county || '';
                     const road = a.road || a.pedestrian || a.residential || a.footway || a.neighbourhood || '';
-                    const town = a.suburb || a.town || a.city || a.village || a.county || '';
-                    let label = '';
-                    if (road && town && road !== town) label = `${road}, ${town}`;
-                    else label = road || town || '';
+                    const landmark = data.name && data.name !== road && data.name !== city ? data.name : (a.amenity || a.building || '');
+                    const parts = [city, road, landmark].filter(Boolean);
+                    const uniqueParts = parts.filter((val, idx, arr) => arr.indexOf(val) === idx);
+                    const label = uniqueParts.join(', ');
                     if (label) {
                         placeNameCache[key] = label;
                         return label;
@@ -920,26 +1949,126 @@ body {
     }
 
     function stopTripPlayback() {
-        if (pbTimer) { clearInterval(pbTimer); pbTimer = null; }
+        if (pbRafId !== null) {
+            cancelAnimationFrame(pbRafId);
+            pbRafId = null;
+        }
         document.getElementById('tripPbPlay').innerHTML = '<i class="fa-solid fa-play"></i>';
     }
 
-    function makeCarPlaybackIcon(angle, speed, plate, carColor) {
-        const deg = Number(angle || 0);
-        const color = carColor || '#2F6BF2';
+    function makeCarPlaybackIcon(sample, plate, badgeColor, showCard, addrText = '') {
+        const deg = Number(sample.angle || 0);
+        const spd = Math.round(sample.speed || 0);
+        const statusText = spd > 80 ? 'Overspeed' : (spd < 2 ? (sample.ignition ? 'Idle' : 'Parked') : 'Normal');
+        const distKm = ((sample.distM || 0) / 1000).toFixed(1);
+        const sats = sample.satellites ?? 0;
+        const sig = sample.gsm_signal !== null && sample.gsm_signal !== undefined ? sample.gsm_signal : '--';
+        const batt = formatBatteryPct(sample.battery_voltage);
+        const timeText = formatLocalTimestamp(sample.ms || Date.now());
         return L.divIcon({
             className: 'car-playback-marker',
-            html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);">
-                <div style="background:rgba(15,23,42,0.94);color:#fff;border:1.5px solid ${color};padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap;margin-bottom:3px;box-shadow:0 2px 6px rgba(0,0,0,0.45);">
-                    ${escHtml(plate || 'Vehicle')} &bull; ${Math.round(speed || 0)} km/h
+            html: `<div class="pb-marker-wrap">
+                <div class="pb-live-card${showCard ? '' : ' hidden'}">
+                    <div class="pb-card-top">
+                        <span class="pb-card-time">${timeText}</span>
+                        <span class="pb-card-meta">
+                            <span><i class="fa-solid fa-satellite" style="color:#6b7280;font-size:10px;"></i> <span class="pb-card-sats">${sats}</span></span>
+                            <span><i class="fa-solid fa-signal" style="color:#6b7280;font-size:10px;"></i> <span class="pb-card-sig">${sig}</span></span>
+                            <span class="pb-card-batt">${batt}</span>
+                        </span>
+                    </div>
+                    <div class="pb-card-grid">
+                        <div><i class="fa-solid fa-link"></i> <span class="pb-card-status">${statusText}</span></div>
+                        <div><i class="fa-solid fa-satellite-dish"></i> <span>GPS</span></div>
+                        <div><i class="fa-solid fa-gauge-high"></i> <span class="pb-card-speed">${spd} km/h</span></div>
+                        <div><i class="fa-solid fa-road"></i> <span class="pb-card-dist">Travel ${distKm}km</span></div>
+                    </div>
+                    <div class="pb-card-addr">${escHtml(addrText)}</div>
                 </div>
-                <div style="width:32px;height:32px;border-radius:50%;background:${color};border:2px solid #fff;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,0.55);transform:rotate(${deg}deg);">
-                    <i class="fa-solid fa-car" style="color:#ffffff;font-size:14px;"></i>
+                <div class="pb-car-anchor">
+                    <div class="pb-car-arrow-circle" style="background:radial-gradient(circle at 35% 30%, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0) 55%), ${badgeColor};">
+                        <svg class="pb-car-rot" width="18" height="18" viewBox="0 0 24 24" style="transform:rotate(${deg}deg); filter:drop-shadow(0 1px 1.5px rgba(0,0,0,0.28));">
+                            <path d="M12 2.5 L4.5 20.5 L12 16.2 Z" fill="#FFFFFF"/>
+                            <path d="M12 2.5 L19.5 20.5 L12 16.2 Z" fill="#CBD5E1"/>
+                        </svg>
+                    </div>
+                    <div class="pb-plate-badge" style="background:${badgeColor};">${escHtml(plate || 'Vehicle')}</div>
                 </div>
             </div>`,
             iconSize: [0, 0],
             iconAnchor: [0, 0]
         });
+    }
+
+    function updateMarkerCardDom(el, sample, showCard, addrText) {
+        if (!el) return;
+        const rotEl = el.querySelector('.pb-car-rot');
+        if (rotEl) rotEl.style.transform = `rotate(${Number(sample.angle || 0)}deg)`;
+        const cardEl = el.querySelector('.pb-live-card');
+        if (cardEl) cardEl.classList.toggle('hidden', !showCard);
+
+        const spd = Math.round(sample.speed || 0);
+        const statusText = spd > 80 ? 'Overspeed' : (spd < 2 ? (sample.ignition ? 'Idle' : 'Parked') : 'Normal');
+        const distKm = ((sample.distM || 0) / 1000).toFixed(1);
+        const timeEl = el.querySelector('.pb-card-time');
+        if (timeEl) timeEl.textContent = formatLocalTimestamp(sample.ms || Date.now());
+        const satsEl = el.querySelector('.pb-card-sats');
+        if (satsEl) satsEl.textContent = String(sample.satellites ?? 0);
+        const sigEl = el.querySelector('.pb-card-sig');
+        if (sigEl) sigEl.textContent = sample.gsm_signal !== null && sample.gsm_signal !== undefined ? String(sample.gsm_signal) : '--';
+        const battEl = el.querySelector('.pb-card-batt');
+        if (battEl) battEl.textContent = String(formatBatteryPct(sample.battery_voltage));
+        const statusEl = el.querySelector('.pb-card-status');
+        if (statusEl) statusEl.textContent = statusText;
+        const speedEl = el.querySelector('.pb-card-speed');
+        if (speedEl) speedEl.textContent = `${spd} km/h`;
+        const distEl = el.querySelector('.pb-card-dist');
+        if (distEl) distEl.textContent = `Travel ${distKm}km`;
+        if (addrText !== undefined) {
+            const addrEl = el.querySelector('.pb-card-addr');
+            if (addrEl) addrEl.textContent = addrText;
+        }
+    }
+
+    function shouldShowCardForVehicle(vId) {
+        const chk = document.getElementById('toggleInfoCardChk');
+        if (chk && !chk.checked) return false;
+        if (selectedVehicleIds.size === 1) return true;
+        return activeCardVehicleId === Number(vId);
+    }
+
+    function updateOrCreateCarMarker(vId, t, sample, badgeColor, opacity, addrText) {
+        const pos = [sample.lat, sample.lng];
+        const showCard = shouldShowCardForVehicle(vId);
+        pbLatestSamples[vId] = { t, sample, badgeColor };
+
+        if (!pbMarkers[vId]) {
+            const icon = makeCarPlaybackIcon(sample, t.plate_number, badgeColor, showCard, addrText || '');
+            const marker = L.marker(pos, { icon, zIndexOffset: showCard ? 1200 : 1000, opacity })
+                .addTo(tripsMap);
+            marker.on('click', () => {
+                activeCardVehicleId = activeCardVehicleId === Number(vId) && selectedVehicleIds.size > 1 ? null : Number(vId);
+                Object.entries(pbMarkers).forEach(([idStr, m]) => {
+                    const idNum = Number(idStr);
+                    const latest = pbLatestSamples[idNum];
+                    if (latest) {
+                        const visible = shouldShowCardForVehicle(idNum);
+                        m.setZIndexOffset(visible ? 1200 : 1000);
+                        const pKey = `${Number(latest.sample.lat).toFixed(4)},${Number(latest.sample.lng).toFixed(4)}`;
+                        updateMarkerCardDom(m.getElement(), latest.sample, visible, placeNameCache[pKey]);
+                    }
+                });
+            });
+            pbMarkers[vId] = marker;
+            return marker;
+        }
+
+        const marker = pbMarkers[vId];
+        marker.setLatLng(pos);
+        marker.setOpacity(opacity);
+        marker.setZIndexOffset(showCard ? 1200 : 1000);
+        updateMarkerCardDom(marker.getElement(), sample, showCard, addrText);
+        return marker;
     }
 
     function makePlaybackPopupHtml(t, p, carColor, placeName) {
@@ -963,86 +2092,85 @@ body {
         </div>`;
     }
 
-    function renderTripStep(idx) {
-        if (!pbTotalSteps) return;
-        pbIdx = Math.max(0, Math.min(idx, pbTotalSteps - 1));
+    function renderTripProgress(progress01, isJump = false, dtSec = 0.016) {
+        if (!pbHasTrack) return;
+        pbProgress = Math.max(0, Math.min(1, progress01));
         const selectedTrips = getSelectedTrips();
         if (!selectedTrips.length) return;
+        const isSingle = selectedTrips.length === 1;
+
+        let sharedMs = null;
+        if (pbMode === 'time' && pbTimestamps.length >= 2) {
+            const fIdx = pbProgress * (pbTimestamps.length - 1);
+            const i0 = Math.floor(fIdx);
+            const i1 = Math.min(pbTimestamps.length - 1, i0 + 1);
+            sharedMs = pbTimestamps[i0] + (pbTimestamps[i1] - pbTimestamps[i0]) * (fIdx - i0);
+        }
+
+        let singleTrip = null;
+        const now = performance.now();
 
         selectedTrips.forEach(t => {
-            const points = t.points || [];
-            if (!points.length) return;
-            let p = points[0];
-            let opacity = 1;
-            if (pbMode === 'single') {
-                p = points[Math.min(pbIdx, points.length - 1)];
-            } else if (pbMode === 'time') {
-                const res = findPointAtTime(points, pbTimestamps[pbIdx]);
-                p = res.point;
-                opacity = res.started ? 1 : 0.65;
-            } else {
-                const pIdx = pbTotalSteps > 1
-                    ? Math.round((pbIdx / (pbTotalSteps - 1)) * (points.length - 1))
-                    : 0;
-                p = points[pIdx];
-            }
-            if (!p) return;
-
             const vId = Number(t.vehicle_id);
-            const carColor = getVehicleColor(vId);
-            const pos = [p.lat, p.lng];
-            const icon = makeCarPlaybackIcon(p.angle, p.speed, t.plate_number, carColor);
-            const key = `${Number(p.lat).toFixed(4)},${Number(p.lng).toFixed(4)}`;
-            const knownPlace = placeNameCache[key] || '';
-            const popupHtml = makePlaybackPopupHtml(t, p, carColor, knownPlace);
+            const track = tripSmoothTracks[vId];
+            if (!track || !track.nodes.length) return;
+            const rawSample = sharedMs !== null
+                ? sampleTrackByTime(track, sharedMs)
+                : sampleTrackByProgress(track, pbProgress);
+            if (!rawSample) return;
 
-            if (!pbMarkers[vId]) {
-                pbMarkers[vId] = L.marker(pos, { icon, zIndexOffset: 1000, opacity })
-                    .addTo(tripsMap)
-                    .bindPopup(popupHtml, { maxWidth: 290 });
+            if (isJump || pbSmoothedAngles[vId] === undefined) {
+                pbSmoothedAngles[vId] = rawSample.angle;
             } else {
-                pbMarkers[vId].setLatLng(pos);
-                pbMarkers[vId].setIcon(icon);
-                pbMarkers[vId].setOpacity(opacity);
-                pbMarkers[vId].setPopupContent(popupHtml);
+                const steerAlpha = Math.min(1, Math.max(0.08, dtSec * 10));
+                pbSmoothedAngles[vId] = lerpAngle(pbSmoothedAngles[vId], rawSample.angle, steerAlpha);
+            }
+            const sample = { ...rawSample, angle: pbSmoothedAngles[vId] };
+
+            const opacity = sharedMs !== null ? (sample.started ? 1 : 0.65) : 1;
+            const badgeColor = isSingle ? '#00D8EB' : getVehicleColor(vId);
+            const addrKey = `${Number(sample.lat).toFixed(4)},${Number(sample.lng).toFixed(4)}`;
+            const knownAddr = placeNameCache[addrKey];
+            updateOrCreateCarMarker(vId, t, sample, badgeColor, opacity, knownAddr);
+
+            if (shouldShowCardForVehicle(vId) && knownAddr === undefined && (isJump || pbRafId === null || now - pbLastPlaceLookupMs >= 1200)) {
+                pbLastPlaceLookupMs = now;
+                const expectedGen = renderGeneration;
+                resolvePlaceName(sample.lat, sample.lng).then(addr => {
+                    if (addr && renderGeneration === expectedGen && pbMarkers[vId]) {
+                        const latest = pbLatestSamples[vId];
+                        if (latest) {
+                            updateMarkerCardDom(pbMarkers[vId].getElement(), latest.sample, shouldShowCardForVehicle(vId), addr);
+                        }
+                    }
+                });
             }
 
-            if (selectedTrips.length === 1) {
-                tripsMap.panTo(pos, { animate: true, duration: 0.25 });
+            if (isSingle) {
+                singleTrip = t;
+                const pos = [sample.lat, sample.lng];
+                if (isJump) {
+                    tripsMap.panTo(pos, { animate: true, duration: 0.35 });
+                } else if (!tripsMap.getBounds().pad(-0.32).contains(pos)) {
+                    tripsMap.panTo(pos, { animate: true, duration: 0.6, easeLinearity: 0.5 });
+                }
             }
         });
 
-        document.getElementById('tripPbSlider').value = pbIdx;
+        const slider = document.getElementById('tripPbSlider');
+        const pctFloat = pbProgress * 100;
+        slider.value = String(Math.round(pbProgress * 1000));
+        slider.style.setProperty('--pb-pct', `${pctFloat.toFixed(2)}%`);
         const infoEl = document.getElementById('tripPbInfo');
 
-        if (selectedTrips.length === 1) {
-            const t = selectedTrips[0];
-            const points = t.points || [];
-            const p = points[Math.min(pbIdx, points.length - 1)];
-            if (p) {
-                const vId = Number(t.vehicle_id);
-                const carColor = getVehicleColor(vId);
-                const key = `${Number(p.lat).toFixed(4)},${Number(p.lng).toFixed(4)}`;
-                const knownPlace = placeNameCache[key] || '';
-                const timeStr = new Date(p.timestamp).toLocaleTimeString();
-                infoEl.textContent = `${pbIdx + 1}/${pbTotalSteps} • ${p.speed} km/h • ${timeStr}${knownPlace ? ' • ' + knownPlace : ''}`;
-
-                if (!knownPlace && placeNameCache[key] === undefined) {
-                    const expectedIdx = pbIdx;
-                    const expectedGen = renderGeneration;
-                    resolvePlaceName(p.lat, p.lng).then(name => {
-                        if (name && pbIdx === expectedIdx && renderGeneration === expectedGen && pbMarkers[vId]) {
-                            pbMarkers[vId].setPopupContent(makePlaybackPopupHtml(t, p, carColor, name));
-                            infoEl.textContent = `${pbIdx + 1}/${pbTotalSteps} • ${p.speed} km/h • ${timeStr} • ${name}`;
-                        }
-                    });
-                }
-            }
-        } else if (pbMode === 'time') {
-            infoEl.textContent = `${selectedTrips.length} cars • ${pbIdx + 1}/${pbTotalSteps} • ${new Date(pbTimestamps[pbIdx]).toLocaleTimeString()}`;
+        if (isSingle && singleTrip) {
+            const rawCount = (singleTrip.points || []).length;
+            const curNum = rawCount > 0 ? Math.min(rawCount, Math.max(1, Math.round(pbProgress * (rawCount - 1)) + 1)) : 0;
+            infoEl.textContent = `${curNum} / ${rawCount}`;
+        } else if (sharedMs !== null) {
+            infoEl.textContent = `${selectedTrips.length} cars • ${Math.round(pctFloat)}% • ${new Date(sharedMs).toLocaleTimeString()}`;
         } else {
-            const pct = Math.round(((pbIdx + 1) / pbTotalSteps) * 100);
-            infoEl.textContent = `${selectedTrips.length} cars • ${pct}% (${pbIdx + 1}/${pbTotalSteps})`;
+            infoEl.textContent = `${selectedTrips.length} cars • ${Math.round(pctFloat)}%`;
         }
     }
 
@@ -1079,64 +2207,66 @@ body {
     function renderSelectedTrips(shouldFitBounds = true) {
         stopTripPlayback();
         const gen = ++renderGeneration;
-        routesGroup.clearLayers();
+        clearAllOverlayGroups();
         tripRouteLayers = {};
-        pinLayer.clearLayers();
+        tripSmoothTracks = {};
+        pbLatestSamples = {};
         clearPlaybackMarkers();
 
         const selectedTrips = getSelectedTrips();
         lastRenderedSignature = getSelectionSignature(selectedTrips);
         syncTableSelectionUI();
 
-        const pill = document.getElementById('routeSummaryPill');
         const timelineEl = document.getElementById('tripStopsTimeline');
         const metaEl = document.getElementById('tripRouteMeta');
         const slider = document.getElementById('tripPbSlider');
         const infoEl = document.getElementById('tripPbInfo');
 
         if (!selectedTrips.length) {
+            activeCardVehicleId = null;
             heatOverlay.clearLayers();
-            pill.classList.remove('visible');
-            document.getElementById('routeStartLabel').textContent = '--';
-            document.getElementById('routeEndLabel').textContent = '--';
-            document.getElementById('routeDistLabel').textContent = '';
             timelineEl.innerHTML = '';
-            metaEl.textContent = 'Select one or more vehicles below to view routes and play back movement';
+            metaEl.textContent = 'Select one or more vehicles below to view routes and replay movement';
             pbMode = 'single';
             pbTimestamps = [];
-            pbTotalSteps = 0;
-            pbIdx = 0;
-            slider.max = 0;
+            pbHasTrack = false;
+            pbProgress = 0;
+            slider.max = 1000;
             slider.value = 0;
-            infoEl.textContent = '0/0';
+            slider.style.setProperty('--pb-pct', '0%');
+            infoEl.textContent = '0 / 0';
             return;
         }
 
+        const isSingle = selectedTrips.length === 1;
+        activeCardVehicleId = Number(selectedTrips[0].vehicle_id);
         const allCoords = [];
         let totalDist = 0;
-        const isSingle = selectedTrips.length === 1;
 
         selectedTrips.forEach(t => {
             const vId = Number(t.vehicle_id);
-            const carColor = getVehicleColor(vId);
             totalDist += Number(t.distance_km || 0);
+            const rawTrack = buildSmoothTrack(t.points || [], null);
+            tripSmoothTracks[vId] = rawTrack;
 
             if (t.route && t.route.length) {
-                const poly = L.polyline(t.route, { color: carColor, weight: 4, opacity: 0.9 })
-                    .addTo(routesGroup)
-                    .bindTooltip(`${t.plate_number} • ${Number(t.distance_km || 0).toFixed(2)} km`, { sticky: true });
-                tripRouteLayers[vId] = poly;
                 t.route.forEach(c => allCoords.push(c));
+                const b = drawSpeedColoredTrack(vId, t, rawTrack);
+                if (b) tripRouteLayers[vId] = b;
 
                 if (snapToRoad) {
                     snapTripRouteToRoads(t).then(snappedCoords => {
-                        if (gen === renderGeneration && selectedVehicleIds.has(vId) && tripRouteLayers[vId] && snappedCoords && snappedCoords.length >= 2) {
-                            tripRouteLayers[vId].setStyle({ color: getVehicleColor(vId), weight: 4, opacity: 0.9 });
-                            tripRouteLayers[vId].setLatLngs(snappedCoords);
+                        if (gen === renderGeneration && selectedVehicleIds.has(vId) && snappedCoords && snappedCoords.length >= 2) {
+                            const snappedTrack = buildSmoothTrack(t.points || [], snappedCoords);
+                            tripSmoothTracks[vId] = snappedTrack;
+                            const sb = drawSpeedColoredTrack(vId, t, snappedTrack);
+                            if (sb) tripRouteLayers[vId] = sb;
+                            if (pbRafId === null) renderTripProgress(pbProgress, false);
                         }
                     });
                 }
 
+                // Start location marker (Green)
                 const start = t.route[0];
                 const end = t.route[t.route.length - 1];
                 const startKey = `${Number(start[0]).toFixed(4)},${Number(start[1]).toFixed(4)}`;
@@ -1144,22 +2274,47 @@ body {
                 const knownStart = placeNameCache[startKey] || '';
                 const knownEnd = placeNameCache[endKey] || '';
 
-                const startMarker = L.marker(start, { icon: makePin('S', '#20C997') }).addTo(pinLayer)
-                    .bindPopup(`<strong>${escHtml(t.plate_number)} — Start Point</strong>${knownStart ? `<br>${escHtml(knownStart)}` : ''}<br>${escHtml(t.start_coords)}<br>${new Date(t.start_time).toLocaleString()}`);
+                const startBadgeIcon = L.divIcon({
+                    className: 'trip-pill-pin',
+                    html: `<div style="display:inline-flex;align-items:center;gap:5px;background:#10B981;color:#fff;padding:3px 9px;border-radius:6px;font-size:11px;font-weight:700;white-space:nowrap;border:1.5px solid #fff;box-shadow:0 3px 10px rgba(16,185,129,0.45);transform:translate(-50%,-110%);"><i class="fa-solid fa-location-dot" style="font-size:10px;"></i> Start location</div>`,
+                    iconSize: [0, 0],
+                    iconAnchor: [0, 0]
+                });
+                const startMarker = L.marker(start, { icon: startBadgeIcon }).addTo(startLocGroup)
+                    .bindPopup(`<strong>${escHtml(t.plate_number)} — Start Location</strong>${knownStart ? `<br>${escHtml(knownStart)}` : ''}<br>${escHtml(t.start_coords)}<br>${new Date(t.start_time).toLocaleString()}`);
 
-                (t.stops || []).forEach((st, sIdx) => {
+                // End location marker (Orange pill)
+                const endBadgeIcon = L.divIcon({
+                    className: 'trip-pill-pin',
+                    html: `<div style="display:inline-flex;align-items:center;gap:5px;background:#F59E0B;color:#fff;padding:3px 9px;border-radius:6px;font-size:11px;font-weight:700;white-space:nowrap;border:1.5px solid #fff;box-shadow:0 3px 10px rgba(245,158,11,0.45);transform:translate(-50%,-110%);"><i class="fa-solid fa-flag-checkered" style="font-size:10px;"></i> End location</div>`,
+                    iconSize: [0, 0],
+                    iconAnchor: [0, 0]
+                });
+                const endMarker = L.marker(end, { icon: endBadgeIcon }).addTo(endLocGroup)
+                    .bindPopup(`<strong>${escHtml(t.plate_number)} — End Location</strong>${knownEnd ? `<br>${escHtml(knownEnd)}` : ''}<br>${escHtml(t.end_coords)}<br>${new Date(t.end_time).toLocaleString()}`);
+
+                // Motionless positions (Blue) + Longest stay badge (Purple)
+                const stops = t.stops || [];
+                let longestStop = null;
+                let longestMs = -1;
+                stops.forEach((st, sIdx) => {
+                    const durMs = new Date(st.end_time).getTime() - new Date(st.start_time).getTime();
+                    if (durMs > longestMs) {
+                        longestMs = durMs;
+                        longestStop = st;
+                    }
                     const stopKey = `${Number(st.latitude).toFixed(4)},${Number(st.longitude).toFixed(4)}`;
                     const stopKnown = placeNameCache[stopKey] || '';
-                    const buildStopPopup = (place) => `<strong>${escHtml(t.plate_number)} — Parking / Stop #${sIdx + 1}</strong>${place ? `<br>${escHtml(place)}` : ''}<br>Duration: ${st.duration_mins} min<br>${new Date(st.start_time).toLocaleTimeString()} → ${new Date(st.end_time).toLocaleTimeString()}<br>Ignition: ${st.ignition_on ? 'Idle (ON)' : 'Parked (OFF)'}<br>${escHtml(st.coords)}`;
+                    const buildStopPopup = (place) => `<strong>${escHtml(t.plate_number)} — Motionless #${sIdx + 1}</strong>${place ? `<br>${escHtml(place)}` : ''}<br>Duration: ${formatDurationHMS(st.start_time, st.end_time)}<br>${new Date(st.start_time).toLocaleTimeString()} → ${new Date(st.end_time).toLocaleTimeString()}<br>Ignition: ${st.ignition_on ? 'Idle (ON)' : 'Parked (OFF)'}<br>${escHtml(st.coords)}`;
                     L.circle([st.latitude, st.longitude], {
-                        radius: 65,
-                        color: '#f59e0b',
+                        radius: 55,
+                        color: '#2563EB',
                         weight: 2,
-                        dashArray: '5, 4',
-                        fillColor: '#f59e0b',
-                        fillOpacity: 0.22
-                    }).addTo(pinLayer).bindPopup(buildStopPopup(stopKnown));
-                    const stopMarker = L.marker([st.latitude, st.longitude], { icon: makePin(`P${sIdx + 1}`, '#f59e0b') }).addTo(pinLayer)
+                        dashArray: '4, 4',
+                        fillColor: '#2563EB',
+                        fillOpacity: 0.16
+                    }).addTo(motionlessGroup).bindPopup(buildStopPopup(stopKnown));
+                    const stopMarker = L.marker([st.latitude, st.longitude], { icon: makePin(`P${sIdx + 1}`, '#2563EB') }).addTo(motionlessGroup)
                         .bindPopup(buildStopPopup(stopKnown));
                     stopMarker.on('click', () => {
                         if (!placeNameCache[stopKey]) {
@@ -1170,14 +2325,64 @@ body {
                     });
                 });
 
-                const endMarker = L.marker(end, { icon: makePin('E', '#EF4444') }).addTo(pinLayer)
-                    .bindPopup(`<strong>${escHtml(t.plate_number)} — End Point</strong>${knownEnd ? `<br>${escHtml(knownEnd)}` : ''}<br>${escHtml(t.end_coords)}<br>${new Date(t.end_time).toLocaleString()}`);
+                if (longestStop) {
+                    const durLabel = formatDurationHMS(longestStop.start_time, longestStop.end_time);
+                    const stayIcon = L.divIcon({
+                        className: 'longest-stay-badge',
+                        html: `<div style="background:#9333EA;color:#fff;padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 3px 10px rgba(147,51,234,0.45);border:1.5px solid #fff;transform:translate(-50%,-115%);">${durLabel}</div>`,
+                        iconSize: [0, 0],
+                        iconAnchor: [0, 0]
+                    });
+                    L.marker([longestStop.latitude, longestStop.longitude], { icon: stayIcon })
+                        .addTo(longestStayGroup)
+                        .bindPopup(`<strong>${escHtml(t.plate_number)} — Longest Stay</strong><br>Duration: ${durLabel}<br>${new Date(longestStop.start_time).toLocaleString()} → ${new Date(longestStop.end_time).toLocaleString()}<br>${escHtml(longestStop.coords)}`);
+                }
 
-                if (isSingle) {
-                    document.getElementById('routeStartLabel').textContent = knownStart || t.start_coords;
-                    document.getElementById('routeEndLabel').textContent = knownEnd || t.end_coords;
-                    document.getElementById('routeDistLabel').textContent = `${Number(t.distance_km || 0).toFixed(2)} km`;
-                    pill.classList.add('visible');
+                // Alarm positions (Red) — DB alarms + overspeed points
+                const alarmCoords = [];
+                (t.alarms || []).forEach(a => {
+                    alarmCoords.push([a.lat, a.lng]);
+                    const aIcon = L.divIcon({
+                        className: 'trip-alarm-pin',
+                        html: `<div style="width:24px;height:24px;border-radius:50%;background:#EF4444;color:#fff;border:2px solid #fff;font-size:11px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(239,68,68,0.55);transform:translate(-50%,-50%);"><i class="fa-solid fa-triangle-exclamation"></i></div>`,
+                        iconSize: [0, 0],
+                        iconAnchor: [0, 0]
+                    });
+                    L.marker([a.lat, a.lng], { icon: aIcon })
+                        .addTo(alarmPosGroup)
+                        .bindPopup(`<strong>${escHtml(t.plate_number)} — ${escHtml(a.title)}</strong><br>${escHtml(a.message)}<br><small>${new Date(a.timestamp).toLocaleString()}</small>`);
+                });
+                (t.points || []).forEach(p => {
+                    if (Number(p.speed || 0) > 80) {
+                        const nearExisting = alarmCoords.some(([lat, lng]) => haversineMeters(lat, lng, p.lat, p.lng) < 150);
+                        if (!nearExisting) {
+                            alarmCoords.push([p.lat, p.lng]);
+                            const aIcon = L.divIcon({
+                                className: 'trip-alarm-pin',
+                                html: `<div style="width:22px;height:22px;border-radius:50%;background:#EF4444;color:#fff;border:2px solid #fff;font-size:10px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(239,68,68,0.55);transform:translate(-50%,-50%);"><i class="fa-solid fa-gauge-high"></i></div>`,
+                                iconSize: [0, 0],
+                                iconAnchor: [0, 0]
+                            });
+                            L.marker([p.lat, p.lng], { icon: aIcon })
+                                .addTo(alarmPosGroup)
+                                .bindPopup(`<strong>${escHtml(t.plate_number)} — Overspeed</strong><br>Speed: ${p.speed} km/h<br><small>${new Date(p.timestamp).toLocaleString()}</small>`);
+                        }
+                    }
+                });
+
+                // Detail markers (Sky Blue, sampled to max 80 points per vehicle)
+                const pts = t.points || [];
+                const step = Math.max(1, Math.ceil(pts.length / 80));
+                for (let i = 0; i < pts.length; i += step) {
+                    const p = pts[i];
+                    L.circleMarker([p.lat, p.lng], {
+                        radius: 4.5,
+                        color: '#ffffff',
+                        weight: 1.5,
+                        fillColor: '#0EA5E9',
+                        fillOpacity: 0.95
+                    }).addTo(detailMarkerGroup)
+                      .bindPopup(`<strong>${escHtml(t.plate_number)}</strong><br>${formatLocalTimestamp(new Date(p.timestamp).getTime())}<br>Speed: ${p.speed} km/h • Engine: ${p.ignition ? 'ON' : 'OFF'}<br>Satellites: ${p.satellites ?? 0}`);
                 }
 
                 Promise.all([
@@ -1186,14 +2391,10 @@ body {
                 ]).then(([sName, eName]) => {
                     if (gen !== renderGeneration) return;
                     if (sName) {
-                        startMarker.setPopupContent(`<strong>${escHtml(t.plate_number)} — Start Point</strong><br>${escHtml(sName)}<br>${escHtml(t.start_coords)}<br>${new Date(t.start_time).toLocaleString()}`);
+                        startMarker.setPopupContent(`<strong>${escHtml(t.plate_number)} — Start Location</strong><br>${escHtml(sName)}<br>${escHtml(t.start_coords)}<br>${new Date(t.start_time).toLocaleString()}`);
                     }
                     if (eName) {
-                        endMarker.setPopupContent(`<strong>${escHtml(t.plate_number)} — End Point</strong><br>${escHtml(eName)}<br>${escHtml(t.end_coords)}<br>${new Date(t.end_time).toLocaleString()}`);
-                    }
-                    if (isSingle && selectedVehicleIds.has(vId)) {
-                        document.getElementById('routeStartLabel').textContent = sName || t.start_coords;
-                        document.getElementById('routeEndLabel').textContent = eName || t.end_coords;
+                        endMarker.setPopupContent(`<strong>${escHtml(t.plate_number)} — End Location</strong><br>${escHtml(eName)}<br>${escHtml(t.end_coords)}<br>${new Date(t.end_time).toLocaleString()}`);
                     }
                     const sCell = document.getElementById(`trip-start-loc-${vId}`);
                     const eCell = document.getElementById(`trip-end-loc-${vId}`);
@@ -1204,32 +2405,27 @@ body {
         });
 
         if (shouldFitBounds && allCoords.length > 0) {
-            tripsMap.fitBounds(L.latLngBounds(allCoords), { padding: [40, 40], maxZoom: 15 });
+            tripsMap.fitBounds(L.latLngBounds(allCoords), { padding: [55, 55], maxZoom: 15 });
         }
 
         buildPlaybackTimeline(selectedTrips);
 
         if (isSingle) {
             const t = selectedTrips[0];
-            const carColor = getVehicleColor(t.vehicle_id);
+            const carColor = '#00D8EB';
             const stops = t.stops || [];
             const chips = [
-                `<button type="button" onclick="jumpToPlaybackTime('${t.start_time}')" style="padding:4px 10px; border-radius:999px; border:1px solid #20C997; background:rgba(32,201,151,0.14); color:#20C997; cursor:pointer; font-size:11px;">● Start (${new Date(t.start_time).toLocaleTimeString()})</button>`
+                `<button type="button" onclick="jumpToPlaybackTime('${t.start_time}')" style="padding:4px 10px; border-radius:999px; border:1px solid #10B981; background:rgba(16,185,129,0.14); color:#10B981; cursor:pointer; font-size:11px;">● Start (${new Date(t.start_time).toLocaleTimeString()})</button>`
             ];
             stops.forEach((st, sIdx) => {
-                chips.push(`<span style="color:#64748b;">→</span><button type="button" onclick="jumpToPlaybackTime('${st.start_time}')" style="padding:4px 10px; border-radius:999px; border:1px solid #f59e0b; background:rgba(245,158,11,0.14); color:#f59e0b; cursor:pointer; font-size:11px;">P${sIdx + 1}: ${st.duration_mins}m (${st.ignition_on ? 'Idle' : 'Parked'})</button>`);
+                chips.push(`<span style="color:#64748b;">→</span><button type="button" onclick="jumpToPlaybackTime('${st.start_time}')" style="padding:4px 10px; border-radius:999px; border:1px solid #9333EA; background:rgba(147,51,234,0.14); color:#a855f7; cursor:pointer; font-size:11px;">P${sIdx + 1}: ${st.duration_mins}m (${st.ignition_on ? 'Idle' : 'Parked'})</button>`);
             });
-            chips.push(`<span style="color:#64748b;">→</span><button type="button" onclick="jumpToPlaybackTime('${t.end_time}')" style="padding:4px 10px; border-radius:999px; border:1px solid #EF4444; background:rgba(239,68,68,0.14); color:#EF4444; cursor:pointer; font-size:11px;">● End (${new Date(t.end_time).toLocaleTimeString()})</button>`);
+            chips.push(`<span style="color:#64748b;">→</span><button type="button" onclick="jumpToPlaybackTime('${t.end_time}')" style="padding:4px 10px; border-radius:999px; border:1px solid #F59E0B; background:rgba(245,158,11,0.14); color:#F59E0B; cursor:pointer; font-size:11px;">● End (${new Date(t.end_time).toLocaleTimeString()})</button>`);
             timelineEl.innerHTML = chips.join('');
 
             const dayTag = t.active_date ? (t.is_today ? `Today (${t.active_date})` : `Last Active Day (${t.active_date})`) : 'Custom Range';
             metaEl.innerHTML = `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${carColor};margin-right:6px;vertical-align:middle;"></span>${escHtml(t.plate_number)} • ${dayTag} • Driver: ${escHtml(t.driver)} • ${t.distance_km.toFixed(2)} km • ${stops.length} stop(s)`;
         } else {
-            document.getElementById('routeStartLabel').textContent = `${selectedTrips.length} Vehicles`;
-            document.getElementById('routeEndLabel').textContent = 'Multi-Car Playback';
-            document.getElementById('routeDistLabel').textContent = `${totalDist.toFixed(2)} km total`;
-            pill.classList.add('visible');
-
             const modeLabel = pbMode === 'time' ? 'Time-Synced Playback' : 'Simultaneous Playback';
             metaEl.textContent = `${selectedTrips.length} vehicles selected • ${modeLabel} • Combined distance: ${totalDist.toFixed(2)} km`;
 
@@ -1247,11 +2443,12 @@ body {
             }).join('');
         }
 
-        slider.max = Math.max(0, pbTotalSteps - 1);
+        slider.max = 1000;
         slider.value = 0;
-        pbIdx = 0;
-        if (pbTotalSteps > 0) renderTripStep(0);
-        else infoEl.textContent = '0/0';
+        slider.style.setProperty('--pb-pct', '0%');
+        pbProgress = 0;
+        if (pbHasTrack) renderTripProgress(0, false);
+        else infoEl.textContent = '0 / 0';
         if (heatVisible) renderTripHeatmap();
     }
 
@@ -1265,15 +2462,24 @@ body {
 
     window.focusTripVehicle = function (vehicleId) {
         const vId = Number(vehicleId);
+        activeCardVehicleId = vId;
         const marker = pbMarkers[vId];
         if (marker) {
             tripsMap.panTo(marker.getLatLng(), { animate: true, duration: 0.3 });
-            marker.openPopup();
+            Object.entries(pbMarkers).forEach(([idStr, m]) => {
+                const idNum = Number(idStr);
+                const latest = pbLatestSamples[idNum];
+                if (latest) {
+                    const visible = shouldShowCardForVehicle(idNum);
+                    m.setZIndexOffset(visible ? 1200 : 1000);
+                    updateMarkerCardDom(m.getElement(), latest.sample, visible);
+                }
+            });
             return;
         }
-        const poly = tripRouteLayers[vId];
-        if (poly && poly.getBounds().isValid()) {
-            tripsMap.fitBounds(poly.getBounds(), { padding: [40, 40], maxZoom: 15 });
+        const bounds = tripRouteLayers[vId];
+        if (bounds && bounds.isValid && bounds.isValid()) {
+            tripsMap.fitBounds(bounds, { padding: [50, 50], maxZoom: 15 });
         }
     };
 
@@ -1284,48 +2490,117 @@ body {
     };
 
     window.jumpToPlaybackTime = function (isoTime) {
-        if (!pbTotalSteps) return;
+        if (!pbHasTrack) return;
         stopTripPlayback();
         const targetMs = new Date(isoTime).getTime();
-        let bestIdx = 0;
-        let bestDiff = Infinity;
-        if (pbMode === 'time') {
+        let targetProgress = 0;
+        if (pbMode === 'time' && pbTimestamps.length >= 2) {
+            let bestIdx = 0;
+            let bestDiff = Infinity;
             pbTimestamps.forEach((ms, i) => {
                 const diff = Math.abs(ms - targetMs);
                 if (diff < bestDiff) { bestDiff = diff; bestIdx = i; }
             });
+            targetProgress = bestIdx / (pbTimestamps.length - 1);
         } else if (pbMode === 'single') {
             const selectedTrips = getSelectedTrips();
-            const pts = selectedTrips.length ? (selectedTrips[0].points || []) : [];
-            pts.forEach((p, i) => {
-                const diff = Math.abs(new Date(p.timestamp).getTime() - targetMs);
-                if (diff < bestDiff) { bestDiff = diff; bestIdx = i; }
-            });
+            const track = selectedTrips.length ? tripSmoothTracks[Number(selectedTrips[0].vehicle_id)] : null;
+            if (track && track.nodes.length >= 2) {
+                let bestNode = track.nodes[0];
+                let bestDiff = Infinity;
+                track.nodes.forEach(n => {
+                    const diff = Math.abs(n.ms - targetMs);
+                    if (diff < bestDiff) { bestDiff = diff; bestNode = n; }
+                });
+                targetProgress = track.totalDistM > 5 ? bestNode.distM / track.totalDistM : 0;
+            }
         }
-        renderTripStep(bestIdx);
+        renderTripProgress(targetProgress, true);
     };
 
-    function startPlaybackInterval() {
-        const ms = Number(document.getElementById('tripPbSpeed').value || 300);
-        if (pbTimer) clearInterval(pbTimer);
-        pbTimer = setInterval(() => {
-            if (pbIdx >= pbTotalSteps - 1) { stopTripPlayback(); return; }
-            renderTripStep(pbIdx + 1);
-        }, ms);
+    function startPlaybackLoop() {
+        if (pbRafId !== null) cancelAnimationFrame(pbRafId);
+        pbLastFrameMs = performance.now();
+        function tick(now) {
+            const dtSec = Math.min(0.1, Math.max(0, (now - pbLastFrameMs) / 1000));
+            pbLastFrameMs = now;
+            const speedMult = 600 / Number(document.getElementById('tripPbSpeed').value || 300);
+            pbProgress = Math.min(1, pbProgress + (dtSec * speedMult) / pbBaseDurationSec);
+            renderTripProgress(pbProgress, false, dtSec);
+            if (pbProgress >= 1) {
+                stopTripPlayback();
+                return;
+            }
+            pbRafId = requestAnimationFrame(tick);
+        }
+        pbRafId = requestAnimationFrame(tick);
     }
 
     document.getElementById('tripPbPlay').addEventListener('click', function () {
-        if (!pbTotalSteps) return;
-        if (pbTimer) { stopTripPlayback(); return; }
-        if (pbIdx >= pbTotalSteps - 1) pbIdx = 0;
+        if (!pbHasTrack) return;
+        if (pbRafId !== null) { stopTripPlayback(); return; }
+        if (pbProgress >= 1) pbProgress = 0;
         this.innerHTML = '<i class="fa-solid fa-pause"></i>';
-        startPlaybackInterval();
+        startPlaybackLoop();
     });
-    document.getElementById('tripPbSpeed').addEventListener('change', () => {
-        if (pbTimer) startPlaybackInterval();
+    document.getElementById('tripPbReset').addEventListener('click', () => { stopTripPlayback(); renderTripProgress(0, true); });
+    document.getElementById('tripPbSlider').addEventListener('input', (e) => { stopTripPlayback(); renderTripProgress(Number(e.target.value) / 1000, true); });
+    document.getElementById('tripPbBack').addEventListener('click', () => {
+        if (!pbHasTrack) return;
+        stopTripPlayback();
+        renderTripProgress(Math.max(0, pbProgress - 0.05), true);
     });
-    document.getElementById('tripPbReset').addEventListener('click', () => { stopTripPlayback(); renderTripStep(0); });
-    document.getElementById('tripPbSlider').addEventListener('input', (e) => { stopTripPlayback(); renderTripStep(Number(e.target.value)); });
+    document.getElementById('tripPbForward').addEventListener('click', () => {
+        if (!pbHasTrack) return;
+        stopTripPlayback();
+        renderTripProgress(Math.min(1, pbProgress + 0.05), true);
+    });
+
+    const SPEED_CYCLE = [
+        { val: '600', label: '1x' },
+        { val: '300', label: '2x' },
+        { val: '120', label: '5x' },
+        { val: '50', label: '10x' }
+    ];
+    function syncSpeedBadge() {
+        const sel = document.getElementById('tripPbSpeed');
+        const entry = SPEED_CYCLE.find(s => s.val === sel.value) || SPEED_CYCLE[1];
+        document.getElementById('tripPbSpeedBadge').textContent = entry.label;
+    }
+    document.getElementById('tripPbSpeed').addEventListener('change', syncSpeedBadge);
+    document.getElementById('tripPbSpeedBadge').addEventListener('click', () => {
+        const sel = document.getElementById('tripPbSpeed');
+        const curIdx = SPEED_CYCLE.findIndex(s => s.val === sel.value);
+        const next = SPEED_CYCLE[(curIdx + 1) % SPEED_CYCLE.length];
+        sel.value = next.val;
+        syncSpeedBadge();
+    });
+
+    const filterBtn = document.getElementById('tripPbFilterBtn');
+    const filterPopover = document.getElementById('replayFilterPopover');
+    filterBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = filterPopover.classList.toggle('open');
+        filterBtn.classList.toggle('active', open);
+    });
+    filterPopover.addEventListener('click', (e) => e.stopPropagation());
+    document.addEventListener('click', () => {
+        filterPopover.classList.remove('open');
+        filterBtn.classList.remove('active');
+        mapStyleMenu.classList.remove('open');
+    });
+
+    document.getElementById('toggleInfoCardChk').addEventListener('change', () => {
+        Object.entries(pbMarkers).forEach(([idStr, m]) => {
+            const idNum = Number(idStr);
+            const latest = pbLatestSamples[idNum];
+            if (latest) {
+                const visible = shouldShowCardForVehicle(idNum);
+                m.setZIndexOffset(visible ? 1200 : 1000);
+                updateMarkerCardDom(m.getElement(), latest.sample, visible);
+            }
+        });
+    });
 
     document.getElementById('selectAllTripsChk').addEventListener('change', function () {
         hasUserSelected = true;
@@ -1349,42 +2624,37 @@ body {
 
     document.getElementById('tripSnapRoadBtn').addEventListener('click', function () {
         snapToRoad = !snapToRoad;
-        this.style.borderColor = snapToRoad ? '#20C997' : '';
-        this.style.color = snapToRoad ? '#20C997' : '';
+        this.classList.toggle('active', snapToRoad);
         renderSelectedTrips(false);
     });
 
-    // Map zoom & fit controls (matching Live Tracking)
+    // Map zoom & fit controls
     document.getElementById('mapZoomInBtn').addEventListener('click', () => tripsMap.zoomIn());
     document.getElementById('mapZoomOutBtn').addEventListener('click', () => tripsMap.zoomOut());
     document.getElementById('mapFitRouteBtn').addEventListener('click', () => {
-        const layers = Object.values(tripRouteLayers).filter(l => l && l.getLatLngs && l.getLatLngs().length);
-        if (layers.length) {
+        const boundsList = Object.values(tripRouteLayers).filter(b => b && b.isValid && b.isValid());
+        if (boundsList.length) {
             const bounds = L.latLngBounds([]);
-            layers.forEach(l => bounds.extend(l.getBounds()));
+            boundsList.forEach(b => bounds.extend(b));
             if (bounds.isValid()) {
-                tripsMap.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
+                tripsMap.fitBounds(bounds, { padding: [55, 55], maxZoom: 15 });
                 return;
             }
         }
         tripsMap.setView([5.7414, 0.0382], 13);
     });
 
-    // Full-view Map Toggle (matching Live Tracking)
+    // Full-view Map Toggle
     function toggleTripFullView() {
         const container = document.getElementById('tripsMapContainer');
         const isFull = container.classList.toggle('is-fullview');
-        const btn1 = document.getElementById('tripFullViewBtn');
-        const btn2 = document.getElementById('mapFullscreenBtn');
-        btn1.innerHTML = isFull
-            ? '<i class="fa-solid fa-compress"></i> Exit Full View'
-            : '<i class="fa-solid fa-expand"></i> Full View';
-        btn2.innerHTML = isFull
+        const btn = document.getElementById('mapFullscreenBtn');
+        btn.innerHTML = isFull
             ? '<i class="fa-solid fa-compress"></i>'
             : '<i class="fa-solid fa-expand"></i>';
+        btn.title = isFull ? 'Exit Full View (Esc)' : 'Open Map in Full View';
         setTimeout(() => tripsMap.invalidateSize(), 150);
     }
-    document.getElementById('tripFullViewBtn').addEventListener('click', toggleTripFullView);
     document.getElementById('mapFullscreenBtn').addEventListener('click', toggleTripFullView);
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && document.getElementById('tripsMapContainer').classList.contains('is-fullview')) {
@@ -1392,13 +2662,12 @@ body {
         }
     });
 
-    // Toolbar layer toggles (matching Live Tracking)
+    // Overlay toggles inside Filter popover
     const geofenceOverlay = L.layerGroup();
     let geofencesVisible = false;
     document.getElementById('btnToggleGeofences').addEventListener('click', async function () {
         geofencesVisible = !geofencesVisible;
-        this.style.borderColor = geofencesVisible ? '#20C997' : '';
-        this.style.color = geofencesVisible ? '#20C997' : '';
+        this.classList.toggle('active', geofencesVisible);
         if (!geofencesVisible) {
             tripsMap.removeLayer(geofenceOverlay);
             return;
@@ -1420,46 +2689,20 @@ body {
     let trafficVisible = false;
     document.getElementById('btnToggleTraffic').addEventListener('click', function () {
         trafficVisible = !trafficVisible;
-        this.style.borderColor = trafficVisible ? '#2F6BF2' : '';
-        this.style.color = trafficVisible ? '#2F6BF2' : '';
+        this.classList.toggle('active', trafficVisible);
         if (trafficVisible) trafficOverlay.addTo(tripsMap);
         else tripsMap.removeLayer(trafficOverlay);
     });
 
     document.getElementById('btnToggleHeatmap').addEventListener('click', function () {
         heatVisible = !heatVisible;
-        this.style.borderColor = heatVisible ? '#FD7E14' : '';
-        this.style.color = heatVisible ? '#FD7E14' : '';
+        this.classList.toggle('active', heatVisible);
         if (!heatVisible) {
             tripsMap.removeLayer(heatOverlay);
             return;
         }
         renderTripHeatmap();
         heatOverlay.addTo(tripsMap);
-    });
-
-    document.getElementById('btnTogglePlayback').addEventListener('click', function () {
-        const bar = document.getElementById('playbackBar');
-        const open = bar.classList.toggle('visible');
-        this.style.borderColor = open ? '#20C997' : '';
-        this.style.color = open ? '#20C997' : '';
-        if (!open) stopTripPlayback();
-    });
-
-    document.getElementById('btnToggleMapStyle').addEventListener('click', function () {
-        isSatellite = !isSatellite;
-        [streetLayer, satelliteHybrid, googleRoadsLayer, osmLayer].forEach(layer => {
-            if (tripsMap.hasLayer(layer)) tripsMap.removeLayer(layer);
-        });
-        if (isSatellite) {
-            satelliteHybrid.addTo(tripsMap);
-            document.getElementById('tripsMap').classList.add('satellite-active');
-            this.innerHTML = '<i class="fa-solid fa-map"></i> Street Map';
-        } else {
-            streetLayer.addTo(tripsMap);
-            document.getElementById('tripsMap').classList.remove('satellite-active');
-            this.innerHTML = '<i class="fa-solid fa-layer-group"></i> Satellite';
-        }
     });
 
     async function loadTrips() {
@@ -1480,21 +2723,19 @@ body {
         cachedTrips = data.trips || [];
         if (!cachedTrips.length) {
             selectedVehicleIds.clear();
+            activeCardVehicleId = null;
             lastRenderedSignature = '';
-            routesGroup.clearLayers();
+            clearAllOverlayGroups();
             tripRouteLayers = {};
-            pinLayer.clearLayers();
             clearPlaybackMarkers();
             heatOverlay.clearLayers();
             document.getElementById('tripStopsTimeline').innerHTML = '';
-            document.getElementById('routeSummaryPill').classList.remove('visible');
-            document.getElementById('routeStartLabel').textContent = '--';
-            document.getElementById('routeEndLabel').textContent = '--';
-            document.getElementById('routeDistLabel').textContent = '';
             document.getElementById('tripRouteMeta').textContent = 'No trips found in the selected date/time range.';
-            document.getElementById('tripPbSlider').max = 0;
-            document.getElementById('tripPbSlider').value = 0;
-            document.getElementById('tripPbInfo').textContent = '0/0';
+            const slider = document.getElementById('tripPbSlider');
+            slider.max = 1000;
+            slider.value = 0;
+            slider.style.setProperty('--pb-pct', '0%');
+            document.getElementById('tripPbInfo').textContent = '0 / 0';
             tbody.innerHTML = '<tr><td colspan="8" style="color:var(--text-secondary);">No telemetry trips recorded in this date/time range.</td></tr>';
             syncTableSelectionUI();
             return;
@@ -1550,7 +2791,7 @@ body {
         });
         syncTableSelectionUI();
         const sig = getSelectionSignature(getSelectedTrips());
-        if (!pbTimer && sig !== lastRenderedSignature) {
+        if (pbRafId === null && sig !== lastRenderedSignature) {
             renderSelectedTrips(lastRenderedSignature === '');
         }
     }
